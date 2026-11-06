@@ -204,6 +204,14 @@ export default function SettingsScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.devButton}
+              onPress={() => router.push('/dev/region-lab')}
+              accessibilityRole="button"
+              accessibilityLabel="후보 영역 시험(개발용)"
+            >
+              <Text style={styles.devButtonText}>후보 영역 시험(개발용)</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.devButton}
               onPress={() => setRenderErrorTest(true)}
               accessibilityRole="button"
               accessibilityLabel="렌더 오류 테스트(개발용)"

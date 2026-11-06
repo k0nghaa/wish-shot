@@ -137,3 +137,7 @@
 - **사람이 정한 것**: 얼굴 가리기는 원본+영역을 네이티브에서 한 번에 처리(크롭도 네이티브로 옮김) / 영역 지정 첫 안내 창 기존 사용자 1회 재노출
 - **에이전트가 제안해 채택한 것**: 원본+크롭 양쪽 얼굴 찾기(경계 얼굴 대응) / 함수 단위 가용성 확인(옛 개발 빌드 + 새 JS 조합) / 시험 화면에 전송 직전 이미지 미리 보기를 Step 1로 당김(빌드 1회)
 - **에이전트가 구현한 것**:
+  - Step 1: `modules/expo-vision-ocr`에 `detectSubjects`·`detectFaces`·`cropAndMaskFaces`(Swift) 추가, JS 래퍼 `src/lib/region.ts`(함수 단위 가용성 확인, 가리기 함수 없으면 `FaceMaskUnavailableError`), 개발용 시험 화면 `src/app/dev/region-lab.tsx`(설정 `__DEV__` 영역에서 진입, 운영 빌드에선 홈으로 돌려보냄). 기존 `recognizeText`는 그대로.
+  - 좌표 규칙: 원본을 `CIImage(contentsOf:options: [.applyOrientationProperty: true])`로 바로 세우고 원점을 (0,0)으로 옮긴 이미지 하나를 기준으로 한다. Vision `boundingBox`·CoreImage는 왼쪽 아래 원점이라 JS(왼쪽 위 원점)와 주고받을 때 `y_js = 1 - y - h`. 인스턴스 마스크는 0행이 맨 위라 뒤집지 않는다(0 = 배경, 그 밖 = 인스턴스 번호 — Apple 문서). Vision 요청은 `orientation: .up`을 명시한다.
+  - 전송 이미지 메타데이터: 로드 직후와 JPEG 인코딩 직전에 `settingProperties([:])`로 EXIF·GPS·방향 태그를 비운다(위치가 실리지 않게, 이미 세운 픽셀이 다시 돌지 않게).
+  - 진단: 자동 모드에서 iOS 17 인스턴스 경로를 못 쓰면 `fallbackReason`(인스턴스 없음·실패 사유·iOS 17 미만)을 시험 화면에 보여 준다 — 원인을 보려고 다시 빌드하지 않게.
