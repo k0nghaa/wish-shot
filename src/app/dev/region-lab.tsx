@@ -65,8 +65,13 @@ async function timed<T>(fn: () => Promise<T>): Promise<Timed<T>> {
 
 function formatRect(r: NormRect): string {
   const p = (v: number) => v.toFixed(2);
-  const score = r.score != null ? ` · ${r.score.toFixed(2)}` : '';
-  return `(${p(r.x)}, ${p(r.y)}) ${p(r.w)}×${p(r.h)}${score}`;
+  const metric =
+    r.areaRatio != null
+      ? ` · 면적 ${(r.areaRatio * 100).toFixed(1)}%`
+      : r.confidence != null
+        ? ` · 신뢰도 ${r.confidence.toFixed(2)}`
+        : '';
+  return `(${p(r.x)}, ${p(r.y)}) ${p(r.w)}×${p(r.h)}${metric}`;
 }
 
 /** contain 표시 크기: 가로를 꽉 채우되 너무 길면 높이 상한에 맞춘다. */

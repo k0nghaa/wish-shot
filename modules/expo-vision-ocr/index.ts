@@ -1,7 +1,12 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
-/** 정규화 사각형(0~1, 왼쪽 위 원점). 기준은 EXIF 방향을 적용한 원본(= RN Image.getSize 크기). */
-export type NativeRect = { x: number; y: number; w: number; h: number; score?: number };
+/**
+ * 정규화 사각형(0~1, 왼쪽 위 원점). 기준은 EXIF 방향을 적용한 원본(= RN Image.getSize 크기).
+ * 크기 지표는 경로마다 의미가 달라 이름을 나눴다 — 한 기준값으로 섞어 거르지 않는다.
+ * - instance: areaRatio = 이미지 전체 대비 인스턴스 픽셀 비율(작은 물체는 0.01 안팎)
+ * - saliency: confidence = Vision 신뢰도
+ */
+export type NativeRect = { x: number; y: number; w: number; h: number; areaRatio?: number; confidence?: number };
 
 export type NativeSubjects = {
   method: 'instance' | 'saliency' | 'none';

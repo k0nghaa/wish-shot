@@ -1,6 +1,8 @@
 import CoreImage
 import CoreVideo
 import ExpoModulesCore
+import ImageIO
+import UIKit
 import Vision
 
 // 제품 후보 영역(detectSubjects) 좌표 규칙:
@@ -9,7 +11,9 @@ import Vision
 // 2) Vision boundingBox 는 왼쪽 아래 원점, JS 는 왼쪽 위 원점이다(둘 다 0~1 정규화).
 //    정규화 사각형 변환: x·w·h 는 그대로, y_js = 1 - y - h.
 // 3) 인스턴스 마스크(CVPixelBuffer)는 0행이 이미지 맨 위라 픽셀 좌표가 곧 왼쪽 위 원점이다(뒤집지 않는다).
-// 기존 recognizeText 는 이 규칙을 쓰지 않는다(방향 정보 없이 Vision 에 넘김 — 스크린샷은 영향 없음).
+//
+// recognizeText 는 기존 읽기 방식(UIImage → CGImage)을 그대로 두고 EXIF 방향만 Vision 에 함께 넘긴다.
+// 스크린샷은 방향이 .up 이라 Vision 입력이 이전과 같다(운영 OCR 결과 불변). 카메라 사진만 바로 세워진다.
 
 private struct VisionModuleError: LocalizedError {
   let message: String
@@ -17,6 +21,12 @@ private struct VisionModuleError: LocalizedError {
 }
 
 public class ExpoVisionOcrModule: Module {
+  // 무거운 Vision 작업 전용 직렬 큐: 이 모듈의 작업끼리 겹치지 않게 하고(메모리 상한),
+  // Expo 공용 비동기 큐는 막지 않는다. 작업 하나가 끝날 때마다 임시 객체(autorelease)를 비운다.
+  private let workQueue = DispatchQueue(
+    label: "ExpoVisionOcr.work", qos: .userInitiated, autoreleaseFrequency: .workItem
+  )
+
   public func definition() -> ModuleDefinition {
     Name("ExpoVisionOcr")
 
@@ -26,38 +36,33 @@ public class ExpoVisionOcrModule: Module {
 
     // 로컬 이미지에서 온디바이스 OCR(Apple Vision) 수행. 한국어+영어 인식.
     AsyncFunction("recognizeText") { (uri: String, promise: Promise) in
-      // file:// 스킴이 붙어 오면 제거하고 파일 URL 구성
-      let path = uri.replacingOccurrences(of: "file://", with: "")
-      let url = URL(fileURLWithPath: path)
-
-      guard let imageData = try? Data(contentsOf: url),
-            let cgImage = UIImage(data: imageData)?.cgImage else {
-        promise.reject("E_IMAGE", "이미지를 읽지 못했어요.")
-        return
-      }
-
-      let request = VNRecognizeTextRequest { (request, error) in
-        if let error = error {
-          promise.reject("E_OCR", error.localizedDescription)
+      self.workQueue.async {
+        let url = self.fileURL(from: uri)
+        guard let imageData = try? Data(contentsOf: url),
+              let uiImage = UIImage(data: imageData),
+              let cgImage = uiImage.cgImage else {
+          promise.reject("E_IMAGE", "이미지를 읽지 못했습니다.")
           return
         }
-        guard let observations = request.results as? [VNRecognizedTextObservation] else {
-          promise.resolve([String]())
-          return
-        }
-        let lines = observations.compactMap { $0.topCandidates(1).first?.string }
-        promise.resolve(lines)
-      }
 
-      // 한국어를 우선 후보로, 영어도 함께 인식. 정확도 우선 + 언어 보정.
-      request.recognitionLanguages = ["ko-KR", "en-US"]
-      request.recognitionLevel = .accurate
-      request.usesLanguageCorrection = true
+        // 완료 콜백 없이 만들고 perform 뒤에 결과를 읽는다 — 성공·실패를 한 곳에서 한 번만 끝낸다.
+        let request = VNRecognizeTextRequest()
+        // 한국어를 우선 후보로, 영어도 함께 인식. 정확도 우선 + 언어 보정.
+        request.recognitionLanguages = ["ko-KR", "en-US"]
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
 
-      let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-      DispatchQueue.global(qos: .userInitiated).async {
+        // cgImage 는 EXIF 방향이 적용되지 않은 원래 픽셀이다. 방향은 Vision 에 따로 알려 준다.
+        // 방향이 .up 인 이미지(스크린샷)는 이전과 똑같은 초기화를 써서 입력이 그대로임을 코드로 보장한다.
+        let handler = uiImage.imageOrientation == .up
+          ? VNImageRequestHandler(cgImage: cgImage, options: [:])
+          : VNImageRequestHandler(
+              cgImage: cgImage, orientation: self.cgOrientation(uiImage.imageOrientation), options: [:]
+            )
         do {
           try handler.perform([request])
+          let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+          promise.resolve(lines)
         } catch {
           promise.reject("E_OCR", error.localizedDescription)
         }
@@ -65,17 +70,19 @@ public class ExpoVisionOcrModule: Module {
     }
 
     // 제품 후보 영역(기기 안에서만). mode: "auto" | "saliency"(iOS 16 경로 강제 — 개발용 시험).
-    // 결과: { method: "instance" | "saliency" | "none", rects: [{x, y, w, h, score}], fallbackReason? }
-    // — 왼쪽 위 원점 정규화. 좌표는 서버로 보내지 않는다.
+    // 결과: { method: "instance" | "saliency" | "none", rects, fallbackReason? } — 왼쪽 위 원점 정규화.
+    // rects 항목: instance 는 { x, y, w, h, areaRatio }(인스턴스 픽셀 비율),
+    //            saliency 는 { x, y, w, h, confidence }(Vision 신뢰도) — 의미가 달라 이름을 나눴다.
+    // 좌표는 서버로 보내지 않는다.
     AsyncFunction("detectSubjects") { (uri: String, mode: String, promise: Promise) in
-      DispatchQueue.global(qos: .userInitiated).async {
+      self.workQueue.async {
         guard let image = self.loadUprightImage(uri) else {
           promise.reject("E_IMAGE", "이미지를 읽지 못했습니다.")
           return
         }
+        // 인스턴스 경로를 못 쓴 이유(개발용 시험 화면 표시용 — 빌드 없이 원인을 보기 위해).
+        var fallbackReason: String? = nil
         do {
-          // 인스턴스 경로를 못 쓴 이유(개발용 시험 화면 표시용 — 빌드 없이 원인을 보기 위해).
-          var fallbackReason: String? = nil
           if mode != "saliency" {
             if #available(iOS 17.0, *) {
               // iOS 17+: 전경 인스턴스. 실패하거나 비면 주목 영역으로 내려간다.
@@ -98,7 +105,9 @@ public class ExpoVisionOcrModule: Module {
           if let reason = fallbackReason { result["fallbackReason"] = reason }
           promise.resolve(result)
         } catch {
-          promise.reject("E_SUBJECT", error.localizedDescription)
+          // 두 경로가 모두 실패하면 인스턴스 쪽 이유도 함께 남긴다.
+          let reason = fallbackReason.map { " (\($0))" } ?? ""
+          promise.reject("E_SUBJECT", error.localizedDescription + reason)
         }
       }
     }
@@ -106,22 +115,41 @@ public class ExpoVisionOcrModule: Module {
 
   // MARK: - 이미지 로드
 
+  /// JS 에서 받은 uri → 파일 URL.
+  /// 이전 recognizeText 와 글자 그대로 같은 해석(file:// 를 지우고 경로로)을 먼저 쓰고,
+  /// 그 파일이 없을 때만 퍼센트 인코딩을 푼 주소를 쓴다.
+  /// → 기존에 열리던 파일은 똑같이 열리고, 인코딩된 주소(공백·한글 파일명)만 새로 열린다.
+  private func fileURL(from uri: String) -> URL {
+    let legacy = URL(fileURLWithPath: uri.replacingOccurrences(of: "file://", with: ""))
+    if FileManager.default.fileExists(atPath: legacy.path) { return legacy }
+    if uri.hasPrefix("file://"), let parsed = URL(string: uri), parsed.isFileURL { return parsed }
+    return legacy
+  }
+
   /// 원본을 EXIF 방향대로 바로 세우고 원점을 (0,0)으로 옮긴 CIImage. 실패하면 nil.
   private func loadUprightImage(_ uri: String) -> CIImage? {
-    // file:// 주소는 URL 로 해석하고(퍼센트 인코딩 처리), 해석이 안 되면 스킴을 떼어 경로로 쓴다.
-    let scheme = "file://"
-    let url: URL
-    if uri.hasPrefix(scheme) {
-      url = URL(string: uri) ?? URL(fileURLWithPath: String(uri.dropFirst(scheme.count)))
-    } else {
-      url = URL(fileURLWithPath: uri)
-    }
+    let url = fileURL(from: uri)
     guard let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
       return nil
     }
     let extent = image.extent
     guard !extent.isInfinite, extent.width >= 1, extent.height >= 1 else { return nil }
     return image.transformed(by: CGAffineTransform(translationX: -extent.origin.x, y: -extent.origin.y))
+  }
+
+  /// UIImage 방향 → Vision 방향(Apple 문서의 대응표 — 이름이 같은 값끼리, 숫자 값은 서로 다르다).
+  private func cgOrientation(_ orientation: UIImage.Orientation) -> CGImagePropertyOrientation {
+    switch orientation {
+    case .up: return .up
+    case .upMirrored: return .upMirrored
+    case .down: return .down
+    case .downMirrored: return .downMirrored
+    case .left: return .left
+    case .leftMirrored: return .leftMirrored
+    case .right: return .right
+    case .rightMirrored: return .rightMirrored
+    @unknown default: return .up
+    }
   }
 
   // MARK: - 좌표 변환
@@ -137,7 +165,7 @@ public class ExpoVisionOcrModule: Module {
   // MARK: - 후보 영역
 
   /// iOS 17+: 전경 인스턴스 마스크에서 인스턴스별 경계 상자를 계산한다(API 가 사각형을 직접 주지 않는다).
-  /// 마스크 픽셀 값: 0 = 배경, 그 외 = 인스턴스 번호(allInstances). score = 인스턴스 픽셀 비율.
+  /// 마스크 픽셀 값: 0 = 배경, 그 외 = 인스턴스 번호(allInstances). areaRatio = 인스턴스 픽셀 비율.
   @available(iOS 17.0, *)
   private func instanceRects(_ image: CIImage) throws -> [[String: Double]] {
     let request = VNGenerateForegroundInstanceMaskRequest()
@@ -202,14 +230,14 @@ public class ExpoVisionOcrModule: Module {
       let y = Double(minY[index]) / Double(height)
       let w = Double(maxX[index] - minX[index] + 1) / Double(width)
       let h = Double(maxY[index] - minY[index] + 1) / Double(height)
-      rects.append(["x": x, "y": y, "w": w, "h": h, "score": Double(pixels[index]) / total])
+      rects.append(["x": x, "y": y, "w": w, "h": h, "areaRatio": Double(pixels[index]) / total])
     }
     // 큰 대상부터.
-    rects.sort { ($0["score"] ?? 0) > ($1["score"] ?? 0) }
+    rects.sort { ($0["areaRatio"] ?? 0) > ($1["areaRatio"] ?? 0) }
     return rects
   }
 
-  /// iOS 13+: 대상 중심 주목 영역(salientObjects). score = 신뢰도.
+  /// iOS 13+: 대상 중심 주목 영역(salientObjects). confidence = Vision 신뢰도.
   private func saliencyRects(_ image: CIImage) throws -> [[String: Double]] {
     let request = VNGenerateObjectnessBasedSaliencyImageRequest()
     let handler = VNImageRequestHandler(ciImage: image, orientation: .up, options: [:])
@@ -219,7 +247,7 @@ public class ExpoVisionOcrModule: Module {
     }
     return objects.map { object in
       var dict = topLeftDict(object.boundingBox)
-      dict["score"] = Double(object.confidence)
+      dict["confidence"] = Double(object.confidence)
       return dict
     }
   }
