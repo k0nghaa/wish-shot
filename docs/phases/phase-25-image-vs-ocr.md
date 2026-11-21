@@ -123,7 +123,16 @@
 ## 결과 기록 (구현 세션이 채움)
 
 - **완료일**:
-- **Step 1**:
+- **Step 1**: 2026-11-21 공식 문서로 확인. 출처 경로는 `platform.claude.com/docs/en/` 기준.
+  - 이미지 입력: 이미지 토큰 = ⌈가로/28⌉×⌈세로/28⌉. 자동 축소 기준은 Haiku 4.5(표준 등급) 긴 변 1,568px·시각 토큰 1,568, Haiku 5.5(고해상도 등급) 2,576px·4,784. 장당 10MB(base64)·8000×8000px, 요청 128MB. 두 모델 모두 이미지 입력과 구조화 출력을 지원하고, 이미지와 `output_config.format`을 함께 쓸 수 있다(함께 못 쓰는 것은 인용·프리필). Haiku 5.5는 `temperature`를 빼야 하고, thinking이 기본으로 켜지며(effort medium), thinking 토큰이 `max_tokens`에 포함된다. (`build-with-claude/vision`·`vision-coordinates`·`structured-outputs`, `api/overview`, `models/haiku-5-5/migration-guide`·`whats-new-haiku-5-5`)
+  - `count_tokens`: base64 이미지·system·`output_config`를 넣어 셀 수 있다(URL·file 출처 이미지는 오류). **무료**이고, 분당 요청 한도는 Start 5,000·Build 10,000·Scale 20,000(메시지 한도와 별개). 결과는 추정치이고 출력 토큰은 세지 않는다. → Step 3에 `--count-tokens`를 둔다. (`build-with-claude/token-counting`)
+  - 단가(/MTok): Haiku 4.5 입력 $1·출력 $5, Haiku 5.5 입력 $0.10·출력 $0.50(프롬프트 10만 토큰 이하). 예상 비용 상한(44장×3회×A·B·C, 호출당 토큰은 Phase 17 재측정값, 이미지 1,568토큰·안내 문구 200토큰 가정): Haiku 4.5 약 $1.15, Haiku 5.5 약 $0.18. 정확한 값은 `--count-tokens`로 본다. (`about-claude/pricing`)
+  - 데이터 처리(채택 결정용): 학습에는 기본으로 쓰지 않는다. 보관은 공식 페이지 사이 표현이 다르다 — 개발자 문서는 "대화 내용 기본 미보관"(Covered Models 예외, Haiku는 해당 없음), 개인정보 센터는 "API 입력·출력은 30일 안에 자동 삭제". 정책 위반으로 감지되면 입력·출력 최대 2년(분류 점수 7년), ZDR이어도 적용된다. ZDR은 조직 단위로 영업팀에 요청하고, 구조화 출력은 JSON 스키마만 최대 24시간 캐시된다. (`manage-claude/api-and-data-retention`, privacy.claude.com 7996866·7996868)
+  - App Store 라벨: '수집' = 실시간 요청 처리에 필요한 시간보다 오래 접근할 수 있게 기기 밖으로 보내는 것. 처리 뒤 바로 버리면 공개하지 않아도 되고, 사진 업로드 기능이 있으면 '사진 또는 비디오'를 공개한다. Anthropic 보관 표현(30일)을 '바로 버림'으로 볼지, 현재 라벨에 사진이 있는지는 사람이 확인한다(미확인). (developer.apple.com/app-store/app-privacy-details)
+  - 국외 이전: 개인정보 보호법 제28조의8(시행 2026-09-11) — 처리위탁·보관은 ②의 사항(항목, 국가·시기·방법, 이전받는 자 명칭·연락처, 이용목적·보유기간, 거부 방법·절차·효과)을 처리방침에 공개하면 할 수 있다. 시행령 제31조 — 방침에 국외 이전 근거와 ②를 적는다. 채택하면 바뀌는 방침 문구: 2절 '이미지 외부 미전송'·'원본 전체 미전송', 3절 Anthropic 항목, 이전 항목에 캡처 전체(다른 사람 계정명·얼굴 포함 가능). 타인 정보 고지 조문(제20조 등)은 원문을 받지 못해 미확인. 법률 판단은 사람.
+  - 축소 규격(채택): Haiku 4.5 표준 등급 한도에 맞춘 크기(문서 참조 구현 — 긴 변 ≤1,568px·시각 토큰 ≤1,568), JPEG q0.8. 서버가 다시 줄이지 않아 모델이 보낸 그대로 보고, Haiku 5.5도 같은 픽셀을 본다.
+  - 미결 결정(사람): 미결 2 = (가) 아이폰 앨범 원본. 미결 3 = Haiku 4.5와 5.5 둘 다(모델마다 A·B·C, 5.5는 v1h-think 조건 — 온도 생략·thinking 기본). 근거로 확인한 것: Haiku 4.5는 legacy이고 지원 종료 최소 보장일 2026-10-15가 지났다(종료 공지는 없음, 공지는 최소 60일 전). (`about-claude/model-deprecations`, `models/haiku-4-5/overview`)
+  - 정답셋 데이터(개수만 확인): `labels.csv` 44행(공개 33·홀드아웃 11), `raw.csv` 44행 id 일치, `images/` 폴더 없음.
 - **Step 4**: 변형별 정확도(가격·제품명·브랜드) / A 대비 좋아짐·나빠짐 / 토큰·비용·지연 /
 - **Step 5 결정**:
 - **사람이 정한 것**:
