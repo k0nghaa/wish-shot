@@ -59,7 +59,7 @@
 
 ## Step 2 — 정답셋 이미지 준비 (사람)
 
-정답셋 장의 캡처를 `goldset/data/images/{id}.jpg`로 둔다. `{id}`는 `labels.csv`의 `id`(= `analysis_logs.id`)다. 출처는 미결 2에서 정한다.
+정답셋 장의 캡처를 데이터 폴더의 `images/{id}.png`(원본이 JPEG면 `{id}.jpg`)로 둔다. 데이터 폴더는 worktree `../wish-shot-eval`의 `samples/goldset/data/`다(git 제외 — 측정 스크립트는 `--data`로 이 폴더를 가리킨다). `{id}`는 `labels.csv`의 `id`(= `analysis_logs.id`)다. 원본 형식은 바꾸지 않는다 — 변환하면 압축이 한 번 더 들어가고, 축소(Step 1 규격)는 스크립트가 한다. 출처는 미결 2에서 정한다(Step 1에서 (가)로 정함).
 
 - **(가) 아이폰 앨범 원본**: 원본 해상도. 장마다 id를 맞추는 수작업이 든다.
 - **(나) 스토어 앱에 저장된 이미지(Storage `item-images`)**: 저장 때 긴 변 1600·JPEG q0.8로 줄어든 사본이다. 경로는 SQL Editor에서 찾고, 대시보드 Storage에서 내려받는다. 위시를 지웠으면 행이 없다(이미지도 없다).
