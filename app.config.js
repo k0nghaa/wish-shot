@@ -7,7 +7,7 @@
 //
 // 카카오 로그인: 네이티브 앱 키(공개 값)를 변형마다 다른 환경 변수로 받는다 — 운영 EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY,
 // 개발 EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY_DEV. 카카오톡에서 kakao<앱 키>:// 로 돌아오므로 운영·개발 앱이 같은 키를
-// 쓰면 같은 scheme 이 돼 어느 앱이 열릴지 알 수 없다(그래서 개발용 카카오 앱을 따로 둔다). 키는 extra.kakaoNativeAppKey 로도
+// 쓰면 같은 scheme 이 돼 어느 앱이 열릴지 알 수 없다(그래서 개발용은 자기 키를 가진 운영 카카오 앱의 테스트 앱을 쓴다). 키는 extra.kakaoNativeAppKey 로도
 // 내려 앱이 카카오 SDK 를 초기화할 때 쓴다. 키는 runtimeVersion(fingerprint)에 들어가므로, OTA(eas update)를 낼 때도
 // 같은 환경 변수가 있는 환경에서 낸다.
 const IS_DEV = process.env.APP_VARIANT === 'development';
