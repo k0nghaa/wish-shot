@@ -120,7 +120,7 @@ npx --package=@sentry/react-native sentry-expo-upload-sourcemaps dist
 | `EXPO_PUBLIC_POSTHOG_KEY`, `EXPO_PUBLIC_POSTHOG_HOST` | 아니오 | 계측. write-only 공개 키. 없으면 계측만 no-op |
 | `EXPO_PUBLIC_SENTRY_DSN` | 아니오 | 오류 수집. 공개 값. 없으면 Sentry만 no-op |
 | `EXPO_PUBLIC_SENTRY_DEV` | 아니오 | `1`이면 `__DEV__`에서도 Sentry를 켬(검증용, 로컬 `.env`만) |
-| `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`, `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY_DEV` | 빌드에 필수 | 카카오 네이티브 앱 키(공개 값) — 운영 카카오 앱 / 개발용 카카오 앱. `app.config.js`가 변형에 맞는 키를 `kakao<키>` scheme·SDK 초기화에 쓴다. EAS 빌드는 키가 없으면 실패한다 |
+| `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`, `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY_DEV` | 빌드에 필수 | 카카오 네이티브 앱 키(공개 값) — 운영 카카오 앱 / 그 테스트 앱(개발용). `app.config.js`가 변형에 맞는 키를 `kakao<키>` scheme·SDK 초기화에 쓴다. EAS 빌드는 키가 없으면 실패한다 |
 
 - **EAS 클라우드 빌드는 로컬 `.env`를 읽지 않습니다.** 같은 `EXPO_PUBLIC_*` 값을 EAS 환경(production 등)에 등록합니다. 미등록이면 빌드는 되지만 앱이 켜지자마자 Supabase 환경 변수가 없어 실패합니다.
 - EAS는 프로필에 `environment`가 없으면 개발 클라이언트 = development, internal 배포 = preview, 그 밖 = production 환경 변수를 씁니다(eas-cli 코드 확인).
@@ -235,9 +235,9 @@ Free 플랜(월 Egress 5GB)을 출시·성장까지 유지하기 위해 이미�
   - `merge-anonymous`: 로그인 계정 토큰 + 익명 access token → 익명 위시·카테고리·사진·분석 기록을 옮기고 끝나면 익명 사용자를 지운다(멱등). 운영자 경로: service_role + `{fromUserId, toUserId}`(끊긴 세션 문의 복구).
   - `delete-account`: Apple 철회·카카오 연결 해제 → 사진 → 실패 기록 합산·탈퇴 사유·PostHog 프로필 → 사용자 삭제. 연결 해제에 실패하면 아무것도 지우지 않고 `502 unlink_failed`를 돌려준다(사용자가 고르면 `skipUnlink`로 다시 부름). 헤더 `x-cron-secret`으로 부르면 PostHog 삭제 재시도 표를 처리한다(주간 작업).
 - **콘솔 설정**(사람, 처음 한 번):
-  - 카카오 개발자 콘솔: 앱 2개(운영 — 운영 번들 ID, 개발 — `com.k0nghaa.wishshot.dev`)를 iOS 플랫폼에 등록, 각각 OpenID Connect 켬, 비즈 앱 전환, 이메일 **필수 동의** 신청(목적: "계정 식별, 중복 가입 방지, 서비스 운영 관련 중요 안내"). 운영·개발 앱이 같은 키면 `kakao<키>://` scheme이 겹쳐 어느 앱이 열릴지 정해지지 않으므로 반드시 둘로 나눕니다.
-  - Apple Developer: 두 App ID에 Sign in with Apple, 철회용 키(.p8) 발급.
-  - Supabase Authentication → Providers: Kakao(Client ID에 운영·개발 네이티브 앱 키 둘, "이메일 없는 사용자 허용" 켬), Apple(Client IDs에 번들 ID 둘, 이메일 없는 사용자 허용 확인), 그리고 Manual linking 켬.
+  - 카카오 개발자 콘솔: 운영 앱(운영 번들 ID)과 그 **테스트 앱**(개발용 — `com.k0nghaa.wishshot.dev`)을 iOS 플랫폼에 등록, OpenID Connect 켬, 개인 개발자 비즈 앱 전환(심사 없이 바로 됨, 테스트 앱은 이어받음), 이메일 **필수 동의**(목적: "계정 식별, 중복 가입 방지, 서비스 운영 관련 중요 안내"). 운영·개발이 같은 키면 `kakao<키>://` scheme이 겹쳐 어느 앱이 열릴지 정해지지 않으므로 개발용은 자기 네이티브 앱 키를 가진 테스트 앱을 씁니다.
+  - Apple Developer: 두 App ID에 Sign in with Apple(개발 App ID는 운영 App ID에 묶음 — 철회용 키 하나로 둘 다 철회), 철회용 키(.p8) 발급.
+  - Supabase Authentication → Sign In / Providers: Kakao("REST API Key" 칸에 운영·테스트 앱 **네이티브 앱 키** 둘을 쉼표로 — REST API 키가 아님, Client Secret Code는 운영 앱에서 발급만, "Allow users without an email" 켬), Apple(Client IDs에 번들 ID 둘, 이메일 없는 사용자 허용 켬), User Signups의 Allow manual linking 켬(익명 로그인은 켠 채로).
 - **배포 순서**(사람): `0008` → `0009` 적용 → `accounts.sql`·`rls.sql` 테스트 6·`audit.sql` 실행 → 타입 재생성 → 시크릿 등록 → 함수를 **이름을 붙여** 하나씩 배포 → 주간 일정 등록.
 
 ```bash

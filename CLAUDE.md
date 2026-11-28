@@ -160,7 +160,7 @@ tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
 목록과 등록 방법은 개발 가이드. 원칙:
 
 - 앱 번들엔 **`EXPO_PUBLIC_*` 공개 값만** 넣는다(Supabase anon 키·URL, PostHog 키, Sentry DSN). `.env`는 커밋 금지, `.env.example`만 커밋한다.
-- 비밀 값(Claude·Web Risk 키, `CRON_SECRET`, `SENTRY_AUTH_TOKEN`, Apple 철회 키(.p8)·카카오 어드민 키·PostHog 개인 API 키)은 Edge Function 시크릿 또는 EAS Secret에만 둔다. 앱·`.env`·커밋·채팅 금지. 카카오 **네이티브 앱 키**는 공개 값이라 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`(운영)·`_DEV`(개발용 카카오 앱)로 앱에 넣는다 — 이 키는 runtimeVersion에 들어가므로 OTA·값 확인은 빌드와 같은 키가 있는 환경에서 한다.
+- 비밀 값(Claude·Web Risk 키, `CRON_SECRET`, `SENTRY_AUTH_TOKEN`, Apple 철회 키(.p8)·카카오 어드민 키·PostHog 개인 API 키)은 Edge Function 시크릿 또는 EAS Secret에만 둔다. 앱·`.env`·커밋·채팅 금지. 카카오 **네이티브 앱 키**는 공개 값이라 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`(운영)·`_DEV`(운영 카카오 앱의 테스트 앱 — 개발용)로 앱에 넣는다 — 이 키는 runtimeVersion에 들어가므로 OTA·값 확인은 빌드와 같은 키가 있는 환경에서 한다.
 - EAS 클라우드 빌드는 로컬 `.env`를 읽지 않는다 → `EXPO_PUBLIC_*`를 EAS 환경에 등록한다. 프로필에 `environment`가 없으면 개발 클라이언트 = development, internal 배포 = preview, 그 밖 = production 환경 변수를 쓴다(eas-cli 코드 확인).
 - `APP_VARIANT`는 셸과 `eas.json`에서만 넣고, 커밋하는 파일에는 두지 않는다. `.env`를 바꾸면 `npx expo start --clear`로 재시작한다.
 

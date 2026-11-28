@@ -349,7 +349,8 @@
 - auth-js 2.116 `linkIdentityIdToken` → `POST /token?grant_type=id_token` + `link_identity: true` [코드].
 - Supabase 공급자 ClientID는 목록이다(`OAuthProviderConfiguration.ClientID []string` [코드]).
 - **카카오**: `@react-native-kakao` 3.2.0은 `codegenConfig`(TurboModule), Swift AppDelegate 설정 플러그인, `login()`의 `nonce`, `KakaoLoginToken.idToken`, `unlink()`를 갖고 peer는 `expo >=52`·`react-native >=0.76` [코드, 배포본]. 비교한 `@react-native-seoul/kakao-login` 6.0.4는 codegen 없음·objc만 처리·SDK 58 URL 처리 이슈 #445. 웹 방식은 카카오톡 앱 로그인 불가. 카카오 ID 토큰 `aud`는 SDK를 초기화한 네이티브 앱 키 [문서] → Supabase 카카오 Client ID에 운영·개발 네이티브 앱 키를 모두 넣는다. 콘솔에서 OpenID Connect를 켠다 [문서].
-- **개발용 카카오 앱을 따로 만든다**: 카카오톡에서 `kakao<앱 키>://`로 돌아오는데 운영·개발 앱이 같은 키면 같은 scheme → "If multiple apps register the same scheme, the app the system targets is undefined." [문서]. 개발 아이폰에 스토어 앱이 함께 있다(지우지 않음).
+- **개발용 카카오 키를 따로 둔다**: 카카오톡에서 `kakao<앱 키>://`로 돌아오는데 운영·개발 앱이 같은 키면 같은 scheme → "If multiple apps register the same scheme, the app the system targets is undefined." [문서]. 개발 아이폰에 스토어 앱이 함께 있다(지우지 않음). 개발용은 운영 카카오 앱의 **테스트 앱**으로 만들었다 — 자기 네이티브 앱 키를 갖고, 운영 앱의 비즈 앱 설정을 이어받는다(2026-11-29, Step 0).
+- **Apple 개발 App ID는 운영 App ID에 묶었다**(Group with an existing primary App ID → `com.k0nghaa.wishshot`, 2026-11-29): 철회용 키 하나로 두 앱의 토큰을 철회할 수 있고, 같은 사람은 두 앱에서 같은 Apple 사용자 번호를 받는다.
 - **Apple**: `expo-apple-authentication` 57에 `nonce`·`authorizationCode`·`getCredentialStateAsync`·`addRevokeListener` [코드]. Supabase Apple 문서: 네이티브는 `signInWithIdToken`, Client IDs에 모든 App ID, 이름은 첫 로그인 때만 [문서]. `/auth/revoke`는 refresh 또는 access 토큰이 필요하다 [문서]. TN3194: 토큰이 없어도 삭제 요청은 처리하고 사용자에게 수동 해제를 안내한다 [문서].
 - **세션** (anon-session-fix에서 확인): auth-js 2.116은 재발급 실패 뒤 같은 refreshToken에 60초 동안 저장된 실패를 돌려준다(`REFRESH_FAILURE_COOLDOWN_MS`) [코드]. 다시 시도할 수 없는 오류에 accessToken이 만료됐으면 세션을 스스로 지운다 [재현]. anon-session-fix는 이를 무시하는 저장 어댑터(`sessionVault.ts`)를 둔다.
 - **스플래시**: `preventAutoHideAsync()`를 부르면 expo-router가 스플래시를 자동으로 숨기지 않는다(`SplashScreenModule.swift` `userControlledAutoHideEnabled` [코드]). Expo 문서: "keep the splash screen visible until authentication loads", 모듈 최상단에서 await 없이 호출 [문서].
@@ -361,17 +362,18 @@
 | # | 내용 | 확인하는 Step |
 |---|---|---|
 | 1 | `@react-native-kakao` 3.2.0이 Expo SDK 57에서 빌드되는지 | Step 8(개발용 빌드) |
-| 2 | Supabase 대시보드에서 카카오 Client ID를 여러 개(쉼표) 입력하는지 | Step 0 |
-| 3 | Apple·카카오 "이메일 없는 사용자 허용"이 대시보드에 있는지, 프로젝트 Confirm email 설정 | Step 0 |
+| 2 | ~~Supabase 대시보드에서 카카오 Client ID를 여러 개(쉼표) 입력하는지~~ → 된다. 칸 이름은 "REST API Key"지만 네이티브 앱 키 2개를 쉼표로 넣었고 저장 뒤 유지됨(2026-11-29) | Step 0 |
+| 3 | ~~Apple·카카오 "이메일 없는 사용자 허용"이 대시보드에 있는지, 프로젝트 Confirm email 설정~~ → 있다(켬). Confirm email은 ON(2026-11-29) | Step 0 |
 | 4 | Apple ID 토큰에 두 번째 로그인부터도 이메일이 들어가는지 | Step 8 |
-| 5 | 대시보드에서 같은 이메일 자동 연결을 끄는 설정이 있는지(지금 계획엔 불필요) | Step 0 |
+| 5 | ~~대시보드에서 같은 이메일 자동 연결을 끄는 설정이 있는지(지금 계획엔 불필요)~~ → 없다(User Signups 영역, 2026-11-29) | Step 0 |
 | 6 | 계정 삭제 완료 안내의 iPhone 메뉴 경로 | Step 8 |
-| 7 | 카카오 개인 개발자 비즈 앱 공식 절차·심사 기간, 개발용 카카오 앱도 비즈 전환·심사가 필요한지 | Step 0 |
+| 7 | ~~카카오 개인 개발자 비즈 앱 공식 절차·심사 기간, 개발용 카카오 앱도 비즈 전환·심사가 필요한지~~ → 개인 개발자 비즈 앱은 심사 없이 바로 전환(전환 이유 '이메일 필수 동의'). 개발용은 운영 앱의 테스트 앱이라 비즈 앱으로 이어짐. 방침 URL은 요구받지 않음(2026-11-29) | Step 0 |
 | 8 | Apple 연결을 끊었다 다시 로그인하면 같은 사용자 식별자인지 | Step 8 |
 | 9 | 가입 확인 함수의 `verify_jwt` — 앱 키로 통과하는지 | Step 2 |
 | 10 | 동의 방식의 법 원문·위원회 안내서 | Step 6 |
 | 12 | 카카오 연결 해제 없이 삭제한 뒤 완료 창 안내 "카카오계정의 연결된 서비스 관리에서 위시샷 연결을 해제할 수 있습니다"의 메뉴 경로(design 제안 문구) | Step 8 |
 | 11 | 카카오 연결 해제 API가 "이미 끊긴 사용자"에 돌려주는 오류 코드(server는 -101로 구현 — 문서 원문 미확인) | Step 8 전, 카카오 문서 |
+| 13 | 개발용 앱(테스트 앱 키)으로 가입한 계정을 삭제할 때 운영 앱 어드민 키(`KAKAO_ADMIN_KEY`)로 연결 해제가 되는지 — 안 되면 개발용 앱 삭제 시험은 "카카오 연결 해제 없이 삭제"로 넘어간다 | Step 8 |
 
 ---
 
@@ -386,7 +388,7 @@
 7. **한 계정 = 수단 하나**: 앱은 가입 확인을 통과한 토큰만 Supabase에 보낸다.
 8. **보내는 값 제한**: 계측은 enum·boolean·수치만(사용자 콘텐츠·이메일·닉네임 금지). 탈퇴 사유는 PostHog로 보내지 않고 사용자 id 없이 저장한다.
 9. **비밀 값은 시크릿에만**: Apple .p8, 카카오 어드민 키, PostHog 개인 API 키는 Edge Function 시크릿. 앱에는 공개 값만(카카오 네이티브 앱 키는 공개 값).
-10. **운영 식별자 불변**: 운영 번들 ID·App Group·scheme을 바꾸지 않는다. 개발용 카카오 앱·번들 ID는 따로.
+10. **운영 식별자 불변**: 운영 번들 ID·App Group·scheme을 바꾸지 않는다. 개발용 카카오 키(테스트 앱)·번들 ID는 따로.
 11. **고지 선행**: 방침 게시(`main` → GitHub Pages)가 빌드 제출보다 먼저.
 12. **규칙**: 문구 규칙 4, 토큰 규칙 5, 데이터 레이어 경유 규칙 11, GRANT 명시 규칙 9, 마이그레이션은 새 번호로(적용한 파일은 고치지 않음).
 13. **파일 담당**: 한 파일은 한 워크트리만(설계 6).
@@ -488,7 +490,7 @@
 
 ## Step 0 — 콘솔 설정 (사람) — Step 2~5와 나란히(카카오 심사는 기간을 모르므로 일찍)
 
-- 카카오 앱 2개: 운영 앱엔 운영 번들 ID, 개발 앱엔 개발 번들 ID(`com.k0nghaa.wishshot.dev`)를 iOS 플랫폼에 등록. 각각 OpenID Connect ON, 비즈 앱 전환, 이메일 필수 동의 신청(목적 문구는 '확정된 결정 — 계정'). 심사 기간을 모르므로 일찍 신청한다.
+- 카카오: 운영 앱 + 그 테스트 앱(개발용). 운영 앱엔 운영 번들 ID, 테스트 앱엔 개발 번들 ID(`com.k0nghaa.wishshot.dev`)를 iOS 플랫폼에 등록. OpenID Connect ON, 비즈 앱 전환(개인 개발자 — 바로 전환), 이메일 필수 동의(목적 문구는 '확정된 결정 — 계정').
 - Supabase: 카카오 공급자(네이티브 앱 키 2개, 이메일 없는 사용자 허용), Apple 공급자(번들 ID 2개, 이메일 없는 사용자 허용 확인), 수동 연결(Manual linking) ON.
 - Apple: 두 App ID에 Sign in with Apple, 철회용 .p8 키.
 - '확인할 것' 2·3·5·7을 확인해 상위에 알린다.
@@ -558,7 +560,7 @@
 - 사용 데이터 > 제품 상호 작용: 로그인 이벤트 8개가 더해지지만 유형·목적은 그대로다.
 - 반영 시점: 심사 제출 전(재심사 없이 언제든 반영 가능), 방침 게시와 같은 날.
 
-**카카오 비즈 앱 전환·동의 항목 신청 문구**(운영·개발 카카오 앱 둘 다. 개인 개발자 절차·심사 기간은 '확인할 것' 7):
+**카카오 비즈 앱 전환·동의 항목 신청 문구**(운영 카카오 앱. 테스트 앱은 이어받음. 실제로는 심사 없이 바로 전환됐다 — '확인할 것' 7):
 
 - 서비스 이름: 위시샷(WishShot)
 - 서비스 설명: 스크린샷으로 저장한 관심 제품을 카테고리별 개인 위시리스트로 관리하는 iOS 앱입니다. 카카오 로그인으로 계정을 만들면 앱을 지우거나 기기를 바꿔도 위시리스트를 다시 볼 수 있습니다.
@@ -625,7 +627,7 @@ qa ①(`docs/testing/login-qa.md` 끝 '문서 모순·빈틈' P-01~25)의 답이
 ## 결과 기록 (구현 세션이 채움)
 
 - **완료일**:
-- **Step 0**:
+- **Step 0**: 2026-11-29 완료(사람). 카카오 운영 앱 + 테스트 앱(개발용, 개발 번들 ID) — OpenID Connect·개인 개발자 비즈 앱(즉시 전환)·이메일 필수 동의. Apple 두 App ID에 Sign in with Apple(개발 App ID는 운영 App ID에 묶음), 철회용 .p8 키 발급. Supabase Apple(번들 ID 2개)·Kakao("REST API Key" 칸에 네이티브 앱 키 2개) 공급자, 이메일 없는 사용자 허용, Manual linking ON, 익명 로그인 ON 유지, Confirm email ON. '확인할 것' 2·3·5·7 해결, 13 추가.
 - **Step 1**:
 - **Step 2**:
 - **Step 3**:
