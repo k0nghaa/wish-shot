@@ -634,6 +634,6 @@ qa ①(`docs/testing/login-qa.md` 끝 '문서 모순·빈틈' P-01~25)의 답이
 - **Step 4**:
 - **Step 5**:
 - **Step 6**:
-- **Step 7**:
+- **Step 7**: 코드 병합(server·feature·design·qa)은 통합 브랜치에서 완료. 2026-11-30 사람 단계 완료 — 운영 DB에 `0008`·`0009` 적용, `accounts.sql`·`rls.sql` 테스트 6 통과, `audit.sql` G1 FAIL·MISSING 0행, 타입 재생성(`tsc`·`lint` 통과), 시크릿 등록(`CRON_SECRET`은 기존 값 유지, PostHog 개인 API 키는 Default project·Person 쓰기만), `check-signup`·`merge-anonymous`·`delete-account` 이름 붙여 배포(로그인 없는 요청 확인 400·401·401), 주간 작업 `delete-account-posthog-retry-weekly`(`0 19 * * 6`, SQL Snippet — `net.http_post` + `x-cron-secret`) 등록 후 수동 실행 응답 200. 배포 전 `deno check`(함수 3개)·`deno test`(165개) 통과.
 - **Step 8**:
 - **Step 9**:
