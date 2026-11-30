@@ -11,6 +11,7 @@ import {
   decideRejection,
   decideStartState,
   deletionOnLaunch,
+  isAccountFlowPath,
   isAnonInvalidCode,
   keysToRemove,
   LAST_PROVIDER_KEY,
@@ -415,6 +416,13 @@ Deno.test('로그인 중 공유: 앱 화면이 있는 상태에서만 연다(로
     eq(canOpenShare(state), false, state.kind);
   }
   eq(canOpenShare(null), false);
+});
+
+Deno.test('로그인 중 공유: 로그인을 마무리하는 화면(로그인·닉네임·합치는 중)을 떠난 뒤에 연다', () => {
+  for (const path of ['/sign-in', '/account/nickname', '/account/merging']) eq(isAccountFlowPath(path), true, path);
+  for (const path of ['/', '/register', '/item/1/edit', '/settings', '/account/sign-in', '/account/sign-in-sheet', '/account/delete']) {
+    eq(isAccountFlowPath(path), false, path);
+  }
 });
 
 

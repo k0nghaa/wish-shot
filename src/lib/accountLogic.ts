@@ -451,6 +451,15 @@ export function canOpenShare(state: StartState | null): boolean {
   return state?.kind === 'anonymous' || state?.kind === 'signed_in';
 }
 
+/**
+ * 로그인을 마무리하는 화면(로그인 화면·닉네임·합치는 중)이 떠 있는지. 이때는 맡아 둔 공유를 열지 않고 그 화면을 떠난 뒤 연다.
+ * 로그인에 성공하면 상태가 먼저 바뀌어 canOpenShare 가 참이 되는데, 그 순간 공유를 열면 로그인 화면의 다음 이동
+ * (router.back·replace — 닉네임·합치는 중·전체 탭)이 방금 연 등록 폼을 닫거나 바꿔 버린다(R-07, 2026-11-30).
+ */
+export function isAccountFlowPath(pathname: string): boolean {
+  return pathname === '/sign-in' || pathname === '/account/nickname' || pathname === '/account/merging';
+}
+
 // ── 서버 응답 읽기(통신 없이 흉내 낸 응답으로 시험한다) ─────────
 
 /** supabase-js 인증 오류를 통신 실패와 서버 오류로 나눈다. */

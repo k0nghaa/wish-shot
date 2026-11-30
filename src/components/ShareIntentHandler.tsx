@@ -5,7 +5,7 @@ import { AccessibilityInfo, Keyboard, StyleSheet, Text, TouchableOpacity, View }
 import { FullWindowOverlay } from 'react-native-screens';
 
 import { colors, hairlineWidth, radius, spacing, type } from '@/constants/theme';
-import { canOpenShare, createShareHold } from '@/lib/accountLogic';
+import { canOpenShare, createShareHold, isAccountFlowPath } from '@/lib/accountLogic';
 import { capture } from '@/lib/analytics';
 import { logImageDiag } from '@/lib/imageBytes';
 import { getCurrentAccountState, subscribeAccountStateChange } from '@/lib/queries';
@@ -168,8 +168,9 @@ export function ShareIntentHandler() {
   }, [hasShareIntent, shareIntent, resetShareIntent]);
 
   // 맡아 둔 공유를 연다: 앱 화면을 쓸 수 있고 앱 스택이 마운트됐을 때만. 로그인 화면이 떠 있는 동안 온 공유는 로그인·건너뛰기 뒤에 열린다.
+  // 로그인을 마무리하는 화면(로그인·닉네임·합치는 중)을 떠날 때까지 기다린다 — 그 화면의 다음 이동이 연 폼을 닫지 않게.
   useEffect(() => {
-    if (!canOpen || peekHeldShare() === null) return;
+    if (!canOpen || isAccountFlowPath(pathname) || peekHeldShare() === null) return;
     // 앱 스택이 아직 없으면 잠시 뒤 다시 본다(끝내 없어도 공유는 맡겨 둔 채 다음 변화 때 다시 본다).
     if (!findAppStack(navigationRef)) {
       if (waitedRef.current >= NAV_RETRY_MAX) return;
