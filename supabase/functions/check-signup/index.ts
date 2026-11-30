@@ -23,7 +23,7 @@
 // 이 함수는 소셜 토큰을 저장하지 않는다(불변식 6).
 // 배포(사람): npx supabase@2.121.0 functions deploy check-signup  (0009 적용 뒤)
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.116.0';
 import {
   type CheckSignupResponse,
   type Jwk,

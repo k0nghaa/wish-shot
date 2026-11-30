@@ -238,6 +238,7 @@ Free 플랜(월 Egress 5GB)을 출시·성장까지 유지하기 위해 이미�
   - 카카오 개발자 콘솔: 운영 앱(운영 번들 ID)과 그 **테스트 앱**(개발용 — `com.k0nghaa.wishshot.dev`)을 iOS 플랫폼에 등록, OpenID Connect 켬, 개인 개발자 비즈 앱 전환(심사 없이 바로 됨, 테스트 앱은 이어받음), 이메일 **필수 동의**(목적: "계정 식별, 중복 가입 방지, 서비스 운영 관련 중요 안내"). 운영·개발이 같은 키면 `kakao<키>://` scheme이 겹쳐 어느 앱이 열릴지 정해지지 않으므로 개발용은 자기 네이티브 앱 키를 가진 테스트 앱을 씁니다.
   - Apple Developer: 두 App ID에 Sign in with Apple(개발 App ID는 운영 App ID에 묶음 — 철회용 키 하나로 둘 다 철회), 철회용 키(.p8) 발급.
   - Supabase Authentication → Sign In / Providers: Kakao("REST API Key" 칸에 운영·테스트 앱 **네이티브 앱 키** 둘을 쉼표로 — REST API 키가 아님, Client Secret Code는 운영 앱에서 발급만, "Allow users without an email" 켬), Apple(Client IDs에 번들 ID 둘, 이메일 없는 사용자 허용 켬), User Signups의 Allow manual linking 켬(익명 로그인은 켠 채로).
+- **서버 함수의 `supabase-js` 버전은 고정**: 모든 함수가 `npm:@supabase/supabase-js@2.116.0`(앱 `package.json`과 같은 버전)을 쓴다. `@2`처럼 열어 두면 배포할 때마다 최신이 들어가고, 막 나온 버전은 Supabase 빌드 서버가 받지 못해 배포가 실패한다(2026-11-30). 로컬 Deno는 `node_modules`의 버전으로 검사하므로 앱과 같은 버전이어야 `deno check`가 통과한다. 올릴 때는 앱과 함수를 함께 올린다.
 - **배포 순서**(사람): `0008` → `0009` 적용 → `accounts.sql`·`rls.sql` 테스트 6·`audit.sql` 실행 → 타입 재생성 → 시크릿 등록 → 함수를 **이름을 붙여** 하나씩 배포 → 주간 일정 등록.
 
 ```bash

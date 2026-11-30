@@ -37,7 +37,7 @@
 // 로그: 단계·결과 종류만. 토큰·코드·식별자·이메일·사유 글은 남기지 않는다. 소셜 토큰은 저장하지 않는다(불변식 6).
 // 배포(사람): npx supabase@2.121.0 functions deploy delete-account  (0009 적용 뒤)
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.116.0';
 import {
   type DeletionPorts,
   type UserLike,
@@ -93,6 +93,16 @@ function db() {
 }
 
 // ---------------------------------------------------------------------------
+/** Apple 오류 응답의 error 코드(영문 소문자·밑줄만, 40자까지). 읽지 못하면 unknown. */
+async function appleErrorCode(res: Response): Promise<string> {
+  try {
+    const code = ((await res.json()) as { error?: unknown } | null)?.error;
+    return typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? code : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 // Apple 철회: 코드 → 토큰 교환 → 철회. 받은 토큰은 이 함수 안에서만 쓰고 저장하지 않는다.
 // ---------------------------------------------------------------------------
 async function appleRevoke({ code, clientId }: { code: string; clientId: string }): Promise<boolean> {
@@ -123,7 +133,8 @@ async function appleRevoke({ code, clientId }: { code: string; clientId: string 
       form({ client_id: clientId, client_secret: secret, code, grant_type: 'authorization_code' }),
     );
     if (!tokenRes.ok) {
-      console.log(`delete: apple_token status=${tokenRes.status}`);
+      // Apple 오류 본문은 { error: "invalid_client" | "invalid_grant" | ... } — 코드만 남긴다(토큰·사용자 값 없음).
+      console.log(`delete: apple_token status=${tokenRes.status} error=${await appleErrorCode(tokenRes)}`);
       return false;
     }
     const tokens = (await tokenRes.json()) as { refresh_token?: unknown; access_token?: unknown };
@@ -139,7 +150,7 @@ async function appleRevoke({ code, clientId }: { code: string; clientId: string 
       form({ client_id: clientId, client_secret: secret, token, token_type_hint: hint }),
     );
     if (!revokeRes.ok) {
-      console.log(`delete: apple_revoke status=${revokeRes.status}`);
+      console.log(`delete: apple_revoke status=${revokeRes.status} error=${await appleErrorCode(revokeRes)}`);
       return false;
     }
     return true;

@@ -25,7 +25,7 @@
 // 로그: 결과 종류·개수만. 사용자 id·위시 내용은 남기지 않는다.
 // 배포(사람): npx supabase@2.121.0 functions deploy merge-anonymous  (0009 적용 뒤 — items 등 service_role grant 포함)
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.116.0';
 import {
   type AuthUser,
   type CategoryRow,

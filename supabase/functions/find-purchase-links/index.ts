@@ -40,7 +40,7 @@
 //   - 실패 기록: 로그인 확인 뒤의 실패는 원인을 public.record_purchase_link_failure 로 남긴다
 //     (사용자·한국 날짜·사유·횟수 — 내용 없음). 기록에 실패해도 응답은 바뀌지 않는다.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.116.0';
 import {
   type Channel,
   type Harvest,
