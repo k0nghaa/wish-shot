@@ -107,7 +107,8 @@ export type SessionVault = ReturnType<typeof createSessionVault>;
 export function createSessionVault(kv: KeyValueStore) {
   // 이번 실행이 시작할 때의 키 목록. 앱이 시작하며 지우는 키(만료된 이미지 주소 캐시 등)에 쓴 흔적 판단이
   // 흔들리지 않게 먼저 찍어 둔다. 실패는 쓸 때 던진다.
-  const keysAtStart = kv.getAllKeys();
+  // 계정을 지우면(forgetTraces) 빈 목록으로 바꾼다 — 같은 실행 안에서 새 설치와 같게 판정하도록.
+  let keysAtStart: Promise<readonly string[]> = kv.getAllKeys();
   keysAtStart.catch(() => {});
   let copyMemo: SessionCopy | null | undefined; // undefined = 아직 읽지 않음
   let lastGood: { raw: string; copy: SessionCopy | null } | null = null; // 이번 실행에서 마지막으로 읽거나 쓴 세션
@@ -249,6 +250,14 @@ export function createSessionVault(kv: KeyValueStore) {
     async hasUsageTrace(): Promise<boolean> {
       const keys = await keysAtStart;
       return keys.some((k) => USAGE_KEY_PREFIXES.some((p) => k.startsWith(p)));
+    },
+
+    /**
+     * 계정 삭제로 기기를 정리한 뒤: 이번 실행이 시작할 때 찍어 둔 흔적(앱 사용·위시 저장)을 잊는다. 그러지 않으면 같은 실행 안의
+     * 첫 화면 판정이 지운 계정의 흔적을 보고 "끊긴 세션"(알림창 C)으로 판정한다(2026-11-30 실기기).
+     */
+    forgetTraces(): void {
+      keysAtStart = Promise.resolve([]);
     },
 
     /** 이번 실행이 시작할 때 이 기기에 위시를 저장해 봤을 수 있다는 흔적이 있었는지. 읽지 못하면 throw. */

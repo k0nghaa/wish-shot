@@ -1,9 +1,9 @@
 import { useNavigation, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { choose } from '@/components/account/choose';
-import { takeDeletionRequest } from '@/components/account/deletionRequest';
+import { takeDeletionRequest, type DeletionRequest } from '@/components/account/deletionRequest';
 import { colors, spacing, type } from '@/constants/theme';
 import {
   confirmAppleForDeletion,
@@ -114,33 +114,60 @@ async function runDeletion(first: DeleteAccountInput): Promise<boolean> {
   }
 }
 
+// 삭제 실행은 앱 전체에 하나(컴포넌트 밖). 삭제가 끝나 상태가 fresh 로 바뀌면 아래 화면(전체 탭·설정·삭제 안내)이 스택에서
+// 빠지면서 이 화면이 다시 마운트된다. 그때 삭제를 새로 부르지 않고 같은 실행의 결과를 기다린다(2026-11-30 실기기: 완료 창
+// 뒤에서 두 번째 삭제가 돌아 이미 없는 계정으로 401 → "삭제하지 못했습니다"가 겹쳤다).
+// ⚠️ 컴포넌트 안에서 이 변수를 직접 읽거나 쓰지 않는다(React Compiler — CLAUDE.md) — runDeletionOnce 로만.
+let currentRun: Promise<boolean> | null = null;
+
+/** 안내 화면에서 새 요청이 왔거나 진행 중인 실행이 없으면 새로 시작하고, 아니면 진행 중(또는 끝난) 실행을 돌려준다. */
+function runDeletionOnce(request: DeletionRequest | null): Promise<boolean> {
+  if (request || !currentRun) {
+    const run = runDeletion(request?.input ?? EMPTY_INPUT);
+    currentRun = run;
+    // 멈췄으면 비운다(다음에 다시 지울 수 있게). 삭제됐으면 남겨 다시 마운트된 화면이 같은 결과로 떠나게 한다.
+    void run.then((deleted) => {
+      if (!deleted && currentRun === run) currentRun = null;
+    });
+  }
+  return currentRun;
+}
+
+type Leave = 'back_or_settings' | 'sign-in';
+
 export default function DeletingScreen() {
   const router = useRouter();
   const navigation = useNavigation();
-  const started = useRef(false);
-  const [stopped, setStopped] = useState(false);
+  const [leave, setLeave] = useState<Leave | null>(null);
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const request = takeDeletionRequest();
-    void runDeletion(request?.input ?? EMPTY_INPUT).then(async (deleted) => {
+    let alive = true; // 다시 마운트되면 앞 화면은 이동하지 않는다(새 화면이 같은 결과로 이동한다)
+    void runDeletionOnce(takeDeletionRequest()).then(async (deleted) => {
+      if (!alive) return;
       if (deleted) {
-        router.replace('/'); // 새로 설치한 것과 같은 흐름(첫 화면 결정은 루트가 한다)
+        // 새로 설치한 것과 같은 흐름: 로그인 화면(온보딩 카드는 루트가 그 위에 띄운다). '/'(전체 탭)는 삭제 뒤 상태(fresh)에선
+        // 등록되지 않은 경로라, 다시 켜서 이어 삭제한 경우(아래에 다른 화면 없음) 이동하지 못하고 이 화면에 머물렀다(2026-11-30).
+        router.replace('/sign-in');
         return;
       }
       // 삭제 안 함: 기기 상태를 다시 판정해 '삭제 중' 기록을 삭제 전 기록으로 되돌리고 알린다(다음 실행에 삭제를 다시 부르지 않게).
-      await getStartState().catch(() => undefined);
-      setStopped(true);
+      // 되돌린 상태가 앱 화면을 쓸 수 없는 상태면(계정이 이미 없는 등) 설정이 등록돼 있지 않으니 로그인 화면으로 간다.
+      const state = await getStartState().catch(() => null);
+      if (!alive) return;
+      setLeave(state?.kind === 'anonymous' || state?.kind === 'signed_in' ? 'back_or_settings' : 'sign-in');
     });
+    return () => {
+      alive = false;
+    };
   }, [router]);
 
   // 되돌린 상태로 화면이 다시 그려진 뒤 떠난다: 안내 화면에서 왔으면 그리로, 다시 켠 첫 화면이었으면(아래 화면 없음) 설정으로.
   useEffect(() => {
-    if (!stopped) return;
-    if (router.canGoBack()) router.back();
+    if (!leave) return;
+    if (leave === 'sign-in') router.replace('/sign-in');
+    else if (router.canGoBack()) router.back();
     else navigation.reset({ index: 1, routes: [{ name: '(tabs)' as never }, { name: 'settings' as never }] });
-  }, [stopped, router, navigation]);
+  }, [leave, router, navigation]);
 
   return (
     <View style={styles.root}>

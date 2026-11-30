@@ -667,6 +667,7 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<DeleteAc
   capture('account_deleted', { account, apple_revoked: account === 'apple' && !skipUnlink });
   await deleteLeftoverAnonymous(); // 합치지 못하고 남은 익명 위시도 함께 지운다(실패해도 완료로 본다)
   await clearDevice('delete_account');
+  sessionVault.forgetTraces(); // 지운 계정의 흔적으로 '끊긴 세션'(창 C)이 뜨지 않게 — 같은 실행 안에서도 새 설치와 같게
   publishState({ kind: 'fresh' }); // 새 설치와 같은 흐름(온보딩 카드부터)
   return { kind: 'deleted' };
 }

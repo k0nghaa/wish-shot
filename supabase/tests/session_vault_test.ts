@@ -697,6 +697,21 @@ Deno.test({
 });
 
 Deno.test({
+  name: '저장 어댑터: 계정 삭제 뒤 forgetTraces — 같은 실행 안에서도 앱 사용·위시 흔적이 없다고 본다',
+  ignore: BASELINE,
+  async fn() {
+    const kv = new FakeAsyncStorage();
+    await kv.setItem('wishshot.privacyNoticeShown', '1');
+    await kv.setItem('wishshot.onboardingShown', '1');
+    const vault = createSessionVault(kv);
+    eq(await vault.hasWishTrace(), true, '시작 때 흔적 있음');
+    vault.forgetTraces();
+    eq(await vault.hasWishTrace(), false, '위시 흔적 잊음');
+    eq(await vault.hasUsageTrace(), false, '사용 흔적 잊음');
+  },
+});
+
+Deno.test({
   name: '저장 어댑터: auth-js 가 지우는 것은 무시하고, 고른 로그아웃만 세션과 사본을 지운다',
   ignore: BASELINE,
   async fn() {

@@ -205,8 +205,11 @@ function OnboardingGate({ kind }: { kind: StartState['kind'] | undefined }) {
     prevReady.current = ready;
   }, [kind, ready]);
 
+  // 삭제하는 중 화면(완료 확인창 포함)이 떠 있는 동안은 정하지 않는다 — 삭제가 끝나 fresh 가 되자마자 카드를 띄우면
+  // 완료 확인창 뒤에 카드가 깔린다. 그 화면을 떠나 로그인 화면이 되면 정한다.
+  const deletingOpen = pathname === '/account/deleting';
   useEffect(() => {
-    if (!canDecide || decided.current) return;
+    if (!canDecide || decided.current || deletingOpen) return;
     // 공유 값이 이미 와 있으면 이번엔 스킵(다음 실행에 노출).
     if (hasShareIntent) {
       decided.current = true;
@@ -223,7 +226,7 @@ function OnboardingGate({ kind }: { kind: StartState['kind'] | undefined }) {
     return () => {
       cancelled = true;
     };
-  }, [hasShareIntent, canDecide, kind]);
+  }, [hasShareIntent, canDecide, kind, deletingOpen]);
 
   // 카드를 마쳤고 앱 화면이 생겼으면 사용 안내 대기 → 전체 탭에 있을 때 보인다.
   // 기존 계정으로 로그인해 데이터 레이어가 '봤음'으로 표시했으면 안내는 건너뛴다.
