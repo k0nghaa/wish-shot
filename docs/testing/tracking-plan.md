@@ -37,6 +37,14 @@
 | `link_attached` | 저장 뒤 링크 붙이기가 성공했을 때(링크가 비어 있던 위시에 붙음 — `setSourceLinkIfEmpty` 성공) | — | 저장 뒤 붙이기가 얼마나 일어나는가 | `src/app/register.tsx`(`notifyLinkAttached`) |
 | `notification_opened` | 스낵바 [보기] 또는 알림 목록 행을 눌러 위시 상세로 갈 때 | `source: snackbar \| list` | 붙인 링크를 사용자가 확인하는가 | `src/app/register.tsx`(스낵바)·`src/app/(tabs)/notifications.tsx`(목록) |
 | `app_error` (갈래 F) | 전역 JS 에러 핸들러. 1.0.2부터 Sentry가 켜진 빌드에서는 루트 렌더 오류 경계가 넘긴 렌더 오류도 포함 | `name: string`(에러 클래스명), `is_fatal: boolean` — **메시지·스택 미수집** | 에러 빈도 집계(상세·네이티브 크래시는 Sentry) | `src/lib/analytics.ts`, `src/lib/monitoring.ts`(렌더 오류 경계) |
+| `sign_in_viewed` (1.2.0~) | 로그인 화면·반시트가 보였을 때 | `surface: screen \| sheet`, `entry: first_launch \| share \| signed_out \| expired \| lost \| settings \| sheet \| feature` | 어디서 로그인을 권하는가 | `src/components/account/SignInContent.tsx`(로그인 화면 두 경로)·`src/app/account/sign-in-sheet.tsx`(반시트) |
+| `sign_in_skipped` (1.2.0~) | "로그인 없이 시작"(확인창 뒤 시작)·닫기·반시트 "나중에" | `surface`, `entry`(위와 같은 enum) | 얼마나 건너뛰는가 | 〃 |
+| `sign_in_result` (1.2.0~) | Apple·카카오 로그인 결과 | `provider: apple \| kakao`, `result: linked \| new \| existing \| cancelled \| other_provider \| error` — `linked`(익명 → 로그인, 같은 계정)는 목표 지표라 `new`와 나눈다 | 익명 사용자를 얼마나 계정으로 옮기는가 | `src/lib/queries/account.ts` |
+| `wishes_merged` (1.2.0~) | 익명 위시 합치기가 끝났을 때 | `result: success \| failed`, `count`(옮긴 위시 수), `attempt: first \| retry` | 합치기가 얼마나 실패하는가 | 〃 |
+| `nickname_saved` (1.2.0~) | 닉네임 저장 성공 | `mode: signup \| edit`, `changed_from_suggested: boolean` — **닉네임 미수집** | 추천 닉네임을 바꾸는가 | 〃 |
+| `signed_out` (1.2.0~) | 사용자가 고른 로그아웃 | — | — | 〃 |
+| `apple_credential_revoked` (1.2.0~) | iPhone 설정에서 Apple 연결이 끊긴 것을 감지해 로그아웃 상태로 바꿨을 때 | — | — | 〃 |
+| `account_deleted` (1.2.0~) | 계정 삭제 완료 | `account: anonymous \| apple \| kakao`, `apple_revoked: boolean` — **탈퇴 사유 미수집**(DB `ops` 표에 사용자 id 없이) | 탈퇴 규모 | 〃 |
 
 ### 구현 노트 (코드와 1:1)
 
@@ -74,7 +82,7 @@
 
 | 항목 | 추가 조건 |
 |---|---|
-| `source_link_opened` | AI 구매 링크 기능 검토·출시 결정 시 품질 퍼널(`link_suggested → accepted → opened`)로 확장 |
+| `source_link_opened` | AI 구매 링크 기능 검토·출시 결정 시 품질 퍼널(`link_suggested → accepted → opened`)로 확장 — **2026-11-16: 심기로 함.** 조건(구매처 링크 찾기, 1.1.0)이 충족됐다. 답하려는 질문과 구현은 별도 작업에서 정하고, 그 전까지는 `link_attached`(저장 뒤 붙은 수)만 본다 |
 | `tab_viewed`, 폴더/태그 CRUD, `settings_opened` | 해당 영역에 구체적 질문이 생길 때 (OTA로 추가 가능) |
 | 온보딩→활성화 상관 분석 | 하지 않음(자기선택 편향 + 소표본) — 완주율만 본다 |
 | 세션 리플레이 | 화면에 사용자 사진이 상시 노출되는 앱 특성상 비권장 |
@@ -101,9 +109,24 @@
 - [x] 인앱 고지(`src/constants/privacy.ts`)와 방침 내용 일치 재확인(2026-11-06 — 영역 전송, PostHog 언어·시간대, Sentry 수집 항목·최대 90일, 콘텐츠·위치 미수집, IP 미저장)
 - [x] Sentry 과금 차단 — 결제 수단 미등록(체험 종료 뒤 무료 Developer 플랜, 한도 초과 이벤트는 버려짐), IP 저장 방지·위치 제거 규칙 설정(2026-11-05)
 
+**1.1.0(링크 찾기·분석 기록·요청 기록) 추가 확인** — 출시 전에 체크했다(지시서 `phase-21` 결과 기록 Step 7)
+
+- [x] App Store Connect 앱 개인정보 반영(2026-11-10) — '기타 사용자 콘텐츠' 목적에 분석 추가(분석 기록을 AI 정확도 개선에도 씀), '제품 상호 작용' 목적에 앱 기능 추가(요청 한도 집계), '기타 진단 데이터'를 연결됨으로 변경(실패 기록이 익명 식별자와 함께 저장됨). 새 유형 없음, 추적 없음
+- [x] `docs/legal/privacy.html` 개정(§1 분석 기록·요청 기록, §3 링크 찾기·Google Web Risk·쇼핑몰 사이트 검색어, §7 분석 기록·실패 기록 보관) 게시 — 심사 제출 전에 PR #46(`docs/privacy-v1.1.0` → `main`)으로 먼저 게시, 개정일 = 게시일 2026-11-10
+- [x] 노션 개인정보 방침 동기화(2026-11-10, 6곳)
+- [x] 인앱 고지(`src/constants/privacy.ts`)와 방침 내용 일치 — 방침 문장을 코드와 대조하고 앱 안 안내를 같은 커밋에서 맞춤(2026-11-09, `phase-21` Step 6). 출시 뒤 재확인(2026-11-15): 어긋남 없음, 방침 §1의 '요청 기록'은 앱 안 안내에는 없음
+
+**1.2.0(Apple·카카오 로그인·계정 삭제) 추가 확인** — 심사 제출 전에 전부 체크한다(지시서 `phase-22` Step 6 '제출용 초안', Step 9)
+
+- [ ] App Store Connect 앱 개인정보 반영 — 연락처 정보 > 이메일 주소 추가(앱 기능, 연결됨, 추적 아님), 사용자 ID 목적에 앱 기능 확인, 닉네임·탈퇴 사유 분류 판단
+- [ ] `docs/legal/privacy.html` 개정(§1·§3·§4·§5·§6·§7·§8·§10) 사람 검토·개정일 기입 후 게시 — 카카오 동의 항목 심사에 방침 URL이 필요하면 그 전에
+- [ ] 노션 개인정보 방침 동기화
+- [ ] 인앱 고지(`src/constants/privacy.ts`)와 방침 일치 재확인 — 로그인 정보·이메일 목적·계정 삭제·통계로 남는 것·탈퇴 사유 3년
+- [ ] 로그인 이벤트 8개 실발화 확인(아래 6절 방식, 개발용 앱)
+
 ## 6. 실발화 확인 체크리스트 (dev client — 사람 확인)
 
-준비: ① `.env`에 PostHog 키·호스트 기입 후 `npx expo start --dev-client --tunnel --clear` ② 설정 → **계측 토글(개발용)** 켬(`__DEV__`는 기본 옵트아웃) ③ PostHog → Activity 열기. `__DEV__`에선 이벤트가 즉시 전송된다(flushAt 1).
+준비: ① `.env`에 PostHog 키·호스트 기입 후 개발용 앱으로 접속 — PowerShell에서 `$env:APP_VARIANT='development'; npx expo start --dev-client --tunnel --scheme wishshot-dev --clear`(1.0.2부터 개발용 앱은 별도 앱이라 `APP_VARIANT`·`--scheme`이 없으면 공유 시트 사진을 인식하지 못한다. 2026-10-03 확인 때는 `npx expo start --dev-client --tunnel --clear`) ② 설정 → **계측 토글(개발용)** 켬(`__DEV__`는 기본 옵트아웃) ③ PostHog → Activity 열기. `__DEV__`에선 이벤트가 즉시 전송된다(flushAt 1).
 
 ※ 2026-10-03 dev client(빌드 6 + Metro)에서 전 항목 확인 완료.
 
@@ -128,6 +151,7 @@
   - **대응**: 1.0.1 = 현 JS를 내장한 재빌드(네이티브 변경 없음 → OTA 줄기 유지) + 백그라운드 진입 시 `flush()`. 출시일에 PostHog Annotation을 남기고 여기 날짜를 기입한다: **2026-10-20 출시**(Annotation 동일 날짜). 업데이트 공지·설문 재공유는 하지 않았다 — 자연 업데이트로 반영되므로 전환 초기엔 1.0.0·1.0.1 사용자가 섞인다.
   - **flush 검증 방법**: dev client로는 검증하지 않는다 — 1.0.1까지는 모든 프로필이 같은 번들 ID라 설치 시 App Store 앱을 덮어썼고(재설치하면 익명 계정이 새로 생김. 1.0.2부터 개발용 앱은 별도 번들 ID라 덮어쓰지 않는다), `__DEV__`는 `flushAt 1`이라 큐가 쌓이지 않아 백그라운드 flush 상황 자체가 재현되지 않는다. 대신 OTA 전 `tsc`·`lint`·`expo export --platform ios`(production 번들 생성)로 번들 무결성을 확인하고, OTA 후 **개발자의 production 앱**(internal 플래그라 지표 오염 없음)에서 백그라운드 진입 직후 PostHog Activity 도착을 확인한다.
 - **1.0.2 출시(2026-11-06, PostHog Annotation 같은 날짜)**: 수동 출시, 단계적 출시 안 함. 자연 업데이트라 한동안 1.0.0~1.0.2 사용자가 섞인다. 1.0.2부터 이벤트에 `$app_version`이 붙어 버전별로 나눠 볼 수 있다(값이 없으면 1.0.1 이하). 1.0.2는 네이티브가 바뀌어 `runtimeVersion`이 달라졌으므로 이후 OTA는 1.0.2 사용자에게만 간다 — OTA 전후 비교에는 1.0.1 이하를 섞지 않는다.
+- **1.1.0 출시(2026-11-11, PostHog Annotation 같은 날짜)**: 일반 심사, 승인되면 자동 출시, 단계적 출시 안 함. `link_attached`·`notification_opened`는 1.1.0부터 나온다(1.0.x에는 링크 찾기·알림 탭이 없음). 1.1.0도 `runtimeVersion`이 1.0.2와 달라서 이후 OTA는 1.1.0 사용자에게만 간다. 자연 업데이트라 한동안 1.0.x 사용자가 섞이므로 `$app_version`으로 나눠 본다.
 - **전송 지연·유실**: production은 이벤트를 20개 단위로 묶어 전송한다(배터리 절약). 미전송 큐는 로컬에 영속돼 다음 실행 때 전송되지만, 앱 삭제 직전 이벤트는 유실될 수 있다.
 - **`app_error`는 JS 에러의 클래스명만** 잡는 집계용이다. 오류 상세와 네이티브 크래시는 **1.0.2부터 Sentry**가 맡는다. RN 0.86은 렌더 오류를 전역 핸들러에 보내지 않는다. 그래서 렌더 오류는 Sentry DSN이 있는 빌드(루트 경계가 켜짐)에서만 `app_error`에 잡히고, 1.0.1 이하에서는 빠져 있었다.
 - **개발 기기 미수집(의도)**: `__DEV__` 기본 옵트아웃. production 빌드를 쓰는 개발자 uid는 §1 제외 목록으로 거른다.

@@ -174,7 +174,7 @@ refresh_token_reuse_interval = 10
 # Allow/disallow new user signups to your project.
 enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
-enable_anonymous_sign_ins = false
+enable_anonymous_sign_ins = true
 # Allow/disallow testing manual linking of accounts
 enable_manual_linking = false
 # Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
@@ -388,6 +388,21 @@ deno_version = 2
 # 보호하므로 JWT 검증을 끈다. 끄지 않으면 스케줄러 호출이 401 로 막힌다.
 # (functions deploy 가 이 설정을 읽어 적용한다.)
 [functions.cleanup-orphan-images]
+verify_jwt = false
+
+# 계정 로그인(Phase 22) 서버 함수 3개. 셋 다 함수 안에서 직접 검증한다:
+#   check-signup    — 세션 없는 로그인 전 호출, 증거는 Apple·카카오 ID 토큰(서명·aud·nonce 검증)
+#   merge-anonymous — 로그인 계정 토큰 + 익명 토큰을 Auth 서버로 검증(운영자 경로는 service_role 키)
+#   delete-account  — 사용자 토큰을 Auth 서버로 검증(이미 지워진 사용자의 호출엔 already_deleted)
+# 플랫폼 JWT 검사를 끄는 이유: anon·publishable 키 형식, service_role 키 형식(JWT 가 아닐 수 있음)에 상관없이 통과시키려는 것이고,
+# 검증 자체는 함수가 하므로 보안이 줄지 않는다. 확인할 것 9(앱 키로 통과하는지)는 이 설정으로 해소된다.
+[functions.check-signup]
+verify_jwt = false
+
+[functions.merge-anonymous]
+verify_jwt = false
+
+[functions.delete-account]
 verify_jwt = false
 
 [analytics]

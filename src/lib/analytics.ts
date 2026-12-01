@@ -3,7 +3,7 @@ import { PostHog } from 'posthog-react-native';
 import { AppState } from 'react-native';
 
 /**
- * 테스트 계측(Phase 10) — PostHog 캡슐화 모듈. 화면·훅은 이 모듈만 import 한다
+ * 계측 — PostHog 캡슐화 모듈. 화면·훅은 이 모듈만 import 한다
  * (supabase 직접 호출 금지와 같은 사상 — `posthog-react-native` 를 직접 부르지 않는다).
  *
  * 불변식:
@@ -39,9 +39,42 @@ export type AnalyticsEventMap = {
   link_attached: Record<string, never>;
   /** 스낵바 [보기] 또는 알림 목록 행을 눌러 위시 상세로 갈 때. */
   notification_opened: { source: 'snackbar' | 'list' };
-  /** 전역 JS 에러(갈래 F-2). name=에러 클래스명뿐 — 메시지·스택은 콘텐츠 유입 가능성 때문에 미수집. */
+  /** 전역 JS 에러. name=에러 클래스명뿐 — 메시지·스택은 콘텐츠 유입 가능성 때문에 미수집. */
   app_error: { name: string; is_fatal: boolean };
+  /** 로그인 화면·반시트가 보였을 때. */
+  sign_in_viewed: { surface: SignInSurface; entry: SignInEntry };
+  /** "로그인 없이 시작"(확인창 뒤 시작)·닫기·반시트 "나중에". */
+  sign_in_skipped: { surface: SignInSurface; entry: SignInEntry };
+  /** Apple·카카오 로그인 결과. linked = 익명 계정이 그대로 로그인 계정이 됨(목표 지표), new = 새 계정. */
+  sign_in_result: {
+    provider: 'apple' | 'kakao';
+    result: 'linked' | 'new' | 'existing' | 'cancelled' | 'other_provider' | 'error';
+  };
+  /** 익명 위시 합치기가 끝났을 때. count = 옮긴 위시 수(같은 위시로 합쳐진 것 포함). */
+  wishes_merged: { result: 'success' | 'failed'; count: number; attempt: 'first' | 'retry' };
+  /** 닉네임 저장 성공. changed_from_suggested = 추천값에서 바꿨는지. 닉네임 자체는 미수집. */
+  nickname_saved: { mode: 'signup' | 'edit'; changed_from_suggested: boolean };
+  /** 사용자가 고른 로그아웃. */
+  signed_out: Record<string, never>;
+  /** iPhone 설정에서 Apple 연결이 끊긴 것을 감지해 로그아웃 상태로 바꿨을 때. */
+  apple_credential_revoked: Record<string, never>;
+  /** 계정 삭제 완료. 탈퇴 사유는 보내지 않는다(DB ops 표에 사용자 id 없이 저장). */
+  account_deleted: { account: 'anonymous' | 'apple' | 'kakao'; apple_revoked: boolean };
 };
+
+/** 로그인을 권한 곳: 전체 화면(로그인 화면) 또는 반시트. */
+export type SignInSurface = 'screen' | 'sheet';
+
+/** 로그인 화면·반시트로 들어온 길. lost = 서버가 익명 세션을 거절함, feature = 로그인 전용 기능 안내. */
+export type SignInEntry =
+  | 'first_launch'
+  | 'share'
+  | 'signed_out'
+  | 'expired'
+  | 'lost'
+  | 'settings'
+  | 'sheet'
+  | 'feature';
 
 export type AnalyticsEvent = keyof AnalyticsEventMap;
 
@@ -61,7 +94,7 @@ export function initAnalytics(): void {
       host: process.env.EXPO_PUBLIC_POSTHOG_HOST || undefined,
       // 선택 peer 의존성(expo-file-system 자동 탐지) 대신 이미 설치된 AsyncStorage 를 명시.
       customStorage: AsyncStorage,
-      // 앱 열림/백그라운드/설치 라이프사이클 자동 수집 — 방문 빈도·리텐션(질문 1).
+      // 앱 열림/백그라운드/설치 라이프사이클 자동 수집 — 방문 빈도·리텐션.
       captureAppLifecycleEvents: true,
       // 개발 기기 이벤트 오염 방지. 설정의 __DEV__ 토글(optIn)로만 켠다 — 토글 상태는 영속된다.
       defaultOptIn: !__DEV__,
@@ -111,10 +144,20 @@ export function identifyUser(uid: string): void {
   }
 }
 
+/** 로그아웃·계정 삭제 때: 식별자와 저장된 속성을 초기화한다(이벤트 전송 설정은 유지). */
+export function resetAnalytics(): void {
+  lastIdentifiedId = null;
+  try {
+    client?.reset();
+  } catch (e) {
+    if (__DEV__) console.warn('[WishShot/analytics] reset 실패', e);
+  }
+}
+
 let errorHandlerInstalled = false;
 
 /**
- * 전역 JS 에러 수집(갈래 F-2) — app_error{name, is_fatal}만. 사용량 지표용 집계이며 크래시 모니터링이 아니다 —
+ * 전역 JS 에러 수집 — app_error{name, is_fatal}만. 사용량 지표용 집계이며 크래시 모니터링이 아니다 —
  * 오류 상세·네이티브 크래시는 Sentry(src/lib/monitoring.ts)가 맡는다. 렌더 오류는 RN 이 전역 핸들러를 거치지 않으므로
  * monitoring.ts 의 루트 경계가 켜져 있을 때(Sentry DSN 설정 시)만 여기로 들어온다.
  * 기존 핸들러를 반드시 체이닝해 개발 redbox·기본 크래시 동작을 보존한다.
