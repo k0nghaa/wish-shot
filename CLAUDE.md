@@ -119,7 +119,7 @@ supabase/
     find-purchase-links/      # 구매처 링크: index(흐름·한도) · logic(순수 판정) · malls(몰 사전) · prompt · site(카페24 검색) · safety(Web Risk) · verify(접속 확인)
     cleanup-orphan-images/    # 고아 이미지 주간 스윕(service_role, x-cron-secret)
     check-signup/ merge-anonymous/ delete-account/  # 계정: 가입 확인·익명 위시 합치기·계정 삭제(각 index + 순수 판정 logic.ts, verify_jwt=false — 함수가 토큰 검증)
-  tests/                      # SQL Editor 용 검증 SQL(rls·audit·accounts·quota·purchase_link_quota·metrics·parse_failures) + Deno 시험(*_test.ts — 전부 돌릴 땐 --allow-read) + parse_quota_live
+  tests/                      # SQL Editor 용 검증·조회 SQL + Deno 시험(목록·실행 방법: docs/development.md)
 docs/
   README.md                   # 문서 안내 — 읽는 순서·작업 기록 목록·용어
   development.md              # 개발 가이드 — 절차·명령·수치 정본
