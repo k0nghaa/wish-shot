@@ -43,6 +43,12 @@ export const colors = {
 
   // 오버레이 (모달 배경 딤)
   overlay: 'rgba(0,0,0,0.4)',
+
+  // 사진 위 제품 후보 강조(제품 영역 지정 시트). 어떤 사진 위에서도 보이게 흰빛 + 어두운 가는 외곽선(overlay)을 겹친다.
+  // 그라데이션은 같은 RGB 의 0% 불투명(subjectGlowClear)으로 끝낸다 — 'transparent'(투명 검정)는 중간이 회색으로 비친다.
+  subjectGlow: 'rgba(255,255,255,0.3)',
+  subjectGlowClear: 'rgba(255,255,255,0)',
+  subjectShine: 'rgba(255,255,255,0.75)',
 } as const;
 
 export type ColorToken = keyof typeof colors;
@@ -65,6 +71,9 @@ export const colorsDark: Record<ColorToken, string> = {
   textDisabled: '#636366',
   success: '#30D158',
   warning: '#FF9F0A',
+  subjectGlow: 'rgba(255,255,255,0.3)', // 사진 위 강조라 라이트와 같다
+  subjectGlowClear: 'rgba(255,255,255,0)',
+  subjectShine: 'rgba(255,255,255,0.75)',
   error: '#FF453A',
   overlay: 'rgba(0,0,0,0.6)',
 };
