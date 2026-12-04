@@ -7,6 +7,8 @@
 --   사용자 구분이 없어 개발자 호출도 들어 있다. 그래서 저장 수도 개발자를 빼지 않는다.
 -- 저장 수: public.analysis_logs 로 센다(분석을 거친 저장 1건 = 1행). 위시를 지워도 행·상태·
 --   분석 경로(parsed.source)는 남으므로(0006 은 원문·결과만 비움) 나중에 지운 위시도 센다.
+--   계정을 삭제하면 그 사용자의 행은 함께 지워진다(0009, 사용자 삭제 cascade). 카운터는 그대로라
+--   탈퇴한 사용자가 있던 날은 "저장 1건당 호출" 비율이 실제보다 조금 높게 나온다(되살릴 기록은 없다).
 -- 유의:
 --   - 카운터는 한도를 통과해 실제로 Claude 를 부른 요청만 센다(한도 거절은 빠짐).
 --   - 정제 카운터는 이미지 가중치를 곱한 값이다(PARSE_IMAGE_WEIGHT 기본 1 = 요청 수와 같음).
@@ -102,11 +104,16 @@ from bounds b, p, pl, s;
 --   'link: null'(검색은 했지만 맞는 상품이 없음)은 정상 결과라 기록되지 않는다 — 여기 없는 만큼이 그것이다.
 --   search_error / search_paused / llm_max_tokens / link_* 는 검색 요금이 이미 나간 뒤의 실패다.
 --   rate_limited_* · quota_unavailable · invalid_* 는 Claude 를 부르기 전에 끝나 비용이 없다.
+--   계정을 삭제한 사용자의 기록은 사용자 id 를 떼고 nil uuid(00000000-…) 행에 합쳐진다(0009).
+--   users 는 그 행을 빼고 세고, from_deleted_accounts 가 그 행의 실패 수다.
 -- -----------------------------------------------------------------------------
 select
   f.reason,
-  sum(f.count)              as failures,
-  count(distinct f.user_id) as users
+  sum(f.count)                                                                       as failures,
+  count(distinct f.user_id)
+    filter (where f.user_id <> '00000000-0000-0000-0000-000000000000'::uuid)        as users,
+  coalesce(sum(f.count)
+    filter (where f.user_id = '00000000-0000-0000-0000-000000000000'::uuid), 0)     as from_deleted_accounts
 from ops.purchase_link_failures f
 where f.day >= (now() at time zone 'Asia/Seoul')::date - 29
 group by f.reason
