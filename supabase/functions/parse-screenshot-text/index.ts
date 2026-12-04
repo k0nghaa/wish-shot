@@ -45,7 +45,7 @@
 //       PARSE_LIMIT_USER_HOURLY=30  PARSE_LIMIT_USER_DAILY=100
 //       PARSE_LIMIT_GLOBAL_DAILY=300  PARSE_IMAGE_WEIGHT=1(이미지 요청 1건을 몇 건으로 셀지, 1~3)
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.116.0';
 // 모델·출력 스키마·시스템 프롬프트(samples/eval.ts 와 공유)
 import { MODEL, OUTPUT_SCHEMA, TEMPERATURE, buildSystemPrompt } from './prompt.ts';
 

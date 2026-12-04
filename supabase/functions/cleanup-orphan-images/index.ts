@@ -21,7 +21,7 @@
 //   - 시크릿 등록(사람): npx supabase@2.121.0 secrets set CRON_SECRET=<임의 난수>
 //   - 배포(사람):      npx supabase@2.121.0 functions deploy cleanup-orphan-images
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.116.0';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL');
 // RLS 우회 — Edge Function 런타임이 자동 주입(수동 등록 불필요), 여기에만 존재

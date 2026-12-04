@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   graphql_public: {
     Tables: {
@@ -157,12 +157,109 @@ export type Database = {
           },
         ]
       }
+      profiles: {
+        Row: {
+          created_at: string
+          nickname: string
+          nickname_key: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          nickname: string
+          nickname_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          nickname?: string
+          nickname_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      check_nickname: { Args: { p_name: string }; Returns: Json }
+      consume_parse_quota: {
+        Args: {
+          p_limit_global_daily: number
+          p_limit_user_daily: number
+          p_limit_user_hourly: number
+          p_user_id: string
+          p_weight: number
+        }
+        Returns: Json
+      }
+      consume_purchase_link_quota: {
+        Args: {
+          p_limit_global_daily: number
+          p_limit_user_daily: number
+          p_limit_user_hourly: number
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      detach_failure_records: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      ensure_profile: { Args: never; Returns: Json }
+      finalize_account_deletion: {
+        Args: {
+          p_posthog_pending: boolean
+          p_reason: string
+          p_reason_text: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      get_deletion_progress: { Args: { p_user_id: string }; Returns: boolean }
+      list_orphan_item_images: { Args: never; Returns: string[] }
+      list_posthog_delete_retries: {
+        Args: { p_limit?: number }
+        Returns: {
+          attempts: number
+          distinct_id: string
+        }[]
+      }
+      lookup_signup_identity: {
+        Args: { p_email?: string; p_provider: string; p_provider_id: string }
+        Returns: Json
+      }
+      mark_deletion_unlinked: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      record_parse_failure: {
+        Args: {
+          p_len?: number
+          p_llm_status?: number
+          p_reason: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      record_purchase_link_failure: {
+        Args: {
+          p_len?: number
+          p_llm_status?: number
+          p_reason: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      resolve_posthog_delete_retry: {
+        Args: { p_distinct_id: string; p_done: boolean }
+        Returns: undefined
+      }
+      set_nickname: { Args: { p_name: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
