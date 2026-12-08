@@ -364,6 +364,10 @@ npx supabase@2.121.0 secrets set PURCHASE_LIMIT_USER_HOURLY=10 PURCHASE_LIMIT_US
 - 후보를 확인할 시험 때만 `PURCHASE_DEBUG_LOG=1`로 후보 주소·제목을 함수 로그에 남기고, 시험 뒤 지웁니다.
 - 네이버 검색 API는 약관(AI 입력·처리 금지) 때문에 쓰지 않습니다.
 
+## 웹 페이지 (`web/`, Phase 26)
+
+앱과 따로 Cloudflare Pages에 배포하는 바닐라 웹 페이지(취향 편지 맛보기 A/B)입니다. 로컬 실행·검사·배포 명령은 [`web/README.md`](../web/README.md)가 정본입니다. `web/`은 앱 지문(runtimeVersion) 밖이라 스토어 빌드·OTA에 섞이지 않습니다 — 웹 작업에서 루트 `package.json`·`.gitignore`를 건드리지 않습니다.
+
 ## 참고: 옛 웹 코드
 
 이 저장소는 웹(Vite + Express + SQLite)에서 **iOS 네이티브 앱(Expo + Supabase)** 으로 전환되었습니다. 옛 웹 코드는 `web-v0` 태그에 보존돼 있습니다(`git show web-v0:<path>`). 폐기된 Next.js 계획과 v1 데이터 이관 스크립트는 `docs/archive/`에 참고용으로 있습니다.
