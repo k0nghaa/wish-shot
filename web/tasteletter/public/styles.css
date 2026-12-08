@@ -1,0 +1,157 @@
+/* 웹 페이지 색은 앱 토큰과 따로 여기에 둡니다(web/README.md 참고). 디자인이 확정되면 값만 바꿉니다. */
+:root {
+  --color-bg: #ffffff;
+  --color-surface: #f2f2f7;
+  --color-text: #111111;
+  --color-text-sub: #6e6e73;
+  --color-line: #e5e5ea;
+  --color-primary: #000000;
+  --color-on-primary: #ffffff;
+
+  --page-width: 480px;
+  --gutter: 16px;
+  --cta-height: 56px;
+  --cta-bar-padding: 12px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+/* 문구를 채우기 전 빈 화면이 깜빡이지 않게 가립니다. app.js가 그리기를 마치면 풉니다. */
+html.tl-loading body { visibility: hidden; }
+
+/* 배정된 구간만 보여 줍니다. */
+html[data-variant="A"] .only-b,
+html[data-variant="B"] .only-a { display: none; }
+
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.screen {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 24px var(--gutter);
+}
+
+/* 하단 고정 버튼이 마지막 위시를 가리지 않게 버튼 높이와 홈 표시줄만큼 여백을 둡니다. */
+#screen-main {
+  padding-bottom: calc(var(--cta-height) + var(--cta-bar-padding) * 2 + var(--safe-bottom) + 24px);
+}
+#screen-after {
+  padding-bottom: calc(24px + var(--safe-bottom));
+}
+
+/* 문구 안의 줄바꿈(\n)을 그대로 보여 줍니다. */
+.brand, .eyebrow, .headline, .body, .section-title, .step-title, .step-body,
+.wish-reason, .wish-meta, .note, .reason, .button-primary, .button-secondary {
+  white-space: pre-line;
+}
+
+.intro { margin-bottom: 32px; }
+.brand { margin: 0 0 16px; font-weight: 700; }
+.eyebrow { margin: 0 0 8px; color: var(--color-text-sub); font-size: 14px; }
+.headline { margin: 0 0 12px; font-size: 26px; line-height: 1.35; font-weight: 700; }
+.body { margin: 0; color: var(--color-text-sub); }
+
+.section-title { margin: 0 0 16px; font-size: 18px; font-weight: 700; }
+
+/* A 가운데 구간 */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.step { padding: 20px; border-radius: 16px; background: var(--color-surface); }
+.step-title { margin: 0 0 4px; font-weight: 700; }
+.step-body { margin: 0; color: var(--color-text-sub); font-size: 15px; }
+
+/* B 가운데 구간 */
+.wishes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 16px;
+}
+.wish-photo {
+  /* 사진을 받기 전에 자리를 잡아 둡니다. */
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  background: var(--color-surface);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wish-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wish-photo-fallback { padding: 12px; text-align: center; color: var(--color-text-sub); font-size: 14px; }
+.wish-reason { margin: 10px 0 2px; font-weight: 600; font-size: 15px; line-height: 1.4; }
+.wish-meta { margin: 0; color: var(--color-text-sub); font-size: 13px; }
+
+.page-footer { margin-top: 40px; text-align: center; }
+.privacy-link { color: var(--color-text-sub); font-size: 13px; }
+
+/* 하단 고정 버튼 */
+.cta-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: var(--cta-bar-padding) var(--gutter) calc(var(--cta-bar-padding) + var(--safe-bottom));
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-line);
+}
+.cta-bar .button-primary { display: block; max-width: calc(var(--page-width) - var(--gutter) * 2); margin: 0 auto; }
+
+.button-primary, .button-secondary {
+  width: 100%;
+  min-height: var(--cta-height);
+  padding: 0 20px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.button-primary { border: 0; background: var(--color-primary); color: var(--color-on-primary); }
+.button-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  border: 1px solid var(--color-primary);
+  background: var(--color-bg);
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+/* 버튼 누른 뒤 화면 */
+.block { margin-bottom: 32px; }
+.reasons { display: grid; gap: 8px; }
+.reason {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.reason:disabled { cursor: default; color: var(--color-text-sub); }
+.reason.is-selected { border-color: var(--color-primary); color: var(--color-text); font-weight: 600; }
+.note { margin: 8px 0 0; color: var(--color-text-sub); font-size: 13px; }

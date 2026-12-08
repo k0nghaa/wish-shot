@@ -193,7 +193,7 @@ web/
 
 - Step 0:
 - Step 1:
-- Step 2:
+- Step 2: 페이지 틀을 만들었습니다(배정, 화면 전환, 이벤트, 콘텐츠 파일, 검사와 배포 스크립트, `web/README.md`). `web/`과 루트 ESLint 제외를 더해도 runtimeVersion은 `37b00b7c380941672a56432b04d4f18fa26bc144` 그대로입니다. 피그마 43-2004 노드는 파일에 없어 화면 설계 v2(실험군 3)를 틀의 참고로 썼습니다. PostHog 키는 Step 0 뒤 `config.js`에 채웁니다.
 - Step 3:
 - Step 4:
 - Step 5:

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ko" class="tl-loading">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>위시샷</title>
+  <meta name="description" content="나와 취향이 비슷한 사람의 위시를 받아보세요.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="위시샷 취향 편지">
+  <meta property="og:description" content="나와 취향이 비슷한 사람의 위시를 받아보세요.">
+  <link rel="stylesheet" href="styles.css">
+  <!-- 콘텐츠와 공개 값은 배정 스크립트보다 먼저 불러옵니다. -->
+  <script src="config.js"></script>
+  <script src="content/copy.js"></script>
+  <script src="content/creators.js"></script>
+  <script>
+    // 배정: 화면을 그리기 전에 A, B와 크리에이터를 정해 <html data-variant>에 적습니다.
+    // 저장은 우리 키 하나만 씁니다. 방문자 번호(distinct_id)는 PostHog 저장 키에 맡깁니다.
+    (function () {
+      var STORE_KEY = 'wishshot.tasteletter_2612';
+      var PREVIEW_SOURCES = ['friends', 'test'];
+      var creators = Array.isArray(window.TL_CREATORS) ? window.TL_CREATORS : [];
+      var ids = creators.map(function (c) { return c.id; });
+
+      function readStore() {
+        try {
+          var raw = window.localStorage.getItem(STORE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function isValid(s) {
+        if (!s || typeof s !== 'object') return false;
+        if (s.variant === 'A') return s.creator === null;
+        // 철회로 목록에서 빠진 크리에이터 번호도 유효합니다(이벤트에는 원래 번호를 보냅니다).
+        return s.variant === 'B' && typeof s.creator === 'number';
+      }
+
+      function pickCreator() {
+        return ids[Math.floor(Math.random() * ids.length)];
+      }
+
+      function previewOverride() {
+        var p = new URLSearchParams(window.location.search);
+        if (PREVIEW_SOURCES.indexOf(p.get('utm_source')) === -1) return null;
+        var v = p.get('variant');
+        if (v === 'A') return { variant: 'A', creator: null };
+        if (v !== 'B' || ids.length === 0) return null;
+        var c = Number(p.get('creator'));
+        return { variant: 'B', creator: ids.indexOf(c) !== -1 ? c : pickCreator() };
+      }
+
+      var state;
+      var persist = true;
+      var override = previewOverride();
+      if (override) {
+        // 미리보기 고정은 저장하지 않고, 저장된 배정과 보냄 표시도 건드리지 않습니다.
+        state = { variant: override.variant, creator: override.creator, ctaSent: false, reason: null };
+        persist = false;
+      } else {
+        var saved = readStore();
+        if (isValid(saved)) {
+          state = saved;
+        } else if (ids.length === 0) {
+          // 콘텐츠가 없으면 B를 보여 줄 수 없습니다. 저장하지 않고 A로 엽니다(검사 스크립트가 배포를 막습니다).
+          state = { variant: 'A', creator: null, ctaSent: false, reason: null };
+          persist = false;
+        } else {
+          var variant = Math.random() < 0.5 ? 'A' : 'B';
+          state = { variant: variant, creator: variant === 'B' ? pickCreator() : null, ctaSent: false, reason: null };
+        }
+      }
+
+      // 화면에 보여 줄 세트: 저장된 번호가 목록에 없으면(동의 철회) 남은 세트 중 번호가 가장 작은 것.
+      var shownCreator = null;
+      if (state.variant === 'B') {
+        shownCreator = ids.indexOf(state.creator) !== -1
+          ? state.creator
+          : ids.slice().sort(function (a, b) { return a - b; })[0];
+      }
+
+      function save() {
+        if (!persist) return;
+        try {
+          window.localStorage.setItem(STORE_KEY, JSON.stringify({
+            variant: state.variant,
+            creator: state.creator,
+            ctaSent: state.ctaSent === true,
+            reason: typeof state.reason === 'number' ? state.reason : null,
+          }));
+        } catch (e) {
+          // 저장이 막힌 브라우저: 이번에 보는 동안만 메모리의 배정을 씁니다.
+        }
+      }
+      save();
+
+      window.TL = {
+        state: state,
+        shownCreator: shownCreator,
+        save: save,
+      };
+      document.documentElement.setAttribute('data-variant', state.variant);
+    })();
+  </script>
+</head>
+<body>
+  <main id="screen-main" class="screen">
+    <header class="intro">
+      <p class="brand" data-copy="common.brand"></p>
+      <p class="eyebrow" data-copy="common.eyebrow"></p>
+      <h1 class="headline" data-copy="common.headline"></h1>
+      <p class="body" data-copy="common.body"></p>
+    </header>
+
+    <!-- 가운데 구간: A와 B는 여기만 다릅니다. -->
+    <section class="middle only-a" aria-labelledby="a-title">
+      <h2 id="a-title" class="section-title" data-copy="a.title"></h2>
+      <ol id="a-steps" class="steps"></ol>
+    </section>
+    <section class="middle only-b" aria-labelledby="b-title">
+      <h2 id="b-title" class="section-title creator-title"></h2>
+      <ul id="b-wishes" class="wishes"></ul>
+    </section>
+
+    <footer class="page-footer">
+      <a class="privacy-link" data-copy="common.privacyLink" data-href="privacyUrl" target="_blank" rel="noopener"></a>
+    </footer>
+
+    <div class="cta-bar">
+      <button id="cta" type="button" class="button-primary" data-copy="common.cta"></button>
+    </div>
+  </main>
+
+  <main id="screen-after" class="screen" hidden>
+    <header class="intro">
+      <h1 class="headline" data-copy="after.title"></h1>
+      <p class="body" data-copy="after.body"></p>
+    </header>
+
+    <section class="block" aria-labelledby="reason-question">
+      <h2 id="reason-question" class="section-title" data-copy="after.reasonQuestion"></h2>
+      <div id="reasons" class="reasons" role="group" aria-labelledby="reason-question"></div>
+      <p id="reason-thanks" class="note" data-copy="after.reasonThanks" hidden></p>
+    </section>
+
+    <section class="block" aria-labelledby="email-title">
+      <h2 id="email-title" class="section-title" data-copy="after.emailTitle"></h2>
+      <!-- 출시 알림 폼(스티비)이 들어갈 자리 -->
+      <div id="email-slot"></div>
+      <p class="note" data-copy="after.emailNotice"></p>
+    </section>
+
+    <section class="block">
+      <p class="body" data-copy="after.appLinkLead"></p>
+      <a id="app-link" class="button-secondary" data-copy="after.appLink" data-href="appStoreUrl"></a>
+    </section>
+
+    <footer class="page-footer">
+      <a class="privacy-link" data-copy="common.privacyLink" data-href="privacyUrl" target="_blank" rel="noopener"></a>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
