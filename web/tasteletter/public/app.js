@@ -3,29 +3,35 @@
 (function () {
   'use strict';
 
-  var config = window.TL_CONFIG || {};
-  var copy = window.TL_COPY || {};
-  var creators = Array.isArray(window.TL_CREATORS) ? window.TL_CREATORS : [];
-  var TL = window.TL;
-  var state = TL.state;
+  const config = window.TL_CONFIG || {};
+  const copy = window.TL_COPY || {};
+  const creators = Array.isArray(window.TL_CREATORS) ? window.TL_CREATORS : [];
+  // 배정 스크립트가 아예 돌지 못했어도 빈 화면이 되지 않게 저장하지 않는 A로 엽니다.
+  const TL = window.TL || {
+    state: { variant: 'A', creator: null, ctaSent: false, reason: null },
+    shownCreator: null,
+    save() {},
+  };
+  const state = TL.state;
+  if (!window.TL) document.documentElement.setAttribute('data-variant', 'A');
 
-  var POSTHOG_SRC = 'vendor/posthog-1.457.11.js';
-  var WISHES_VIEWED_MS = 2000;
-  var EAGER_IMAGES = 4;
+  const POSTHOG_SRC = 'vendor/posthog-1.457.11.js';
+  const WISHES_VIEWED_MS = 2000;
+  const EAGER_IMAGES = 4;
 
   // ---------- 이벤트 ----------
   // SDK가 준비되기 전 이벤트는 메모리 대기열에 담았다가 준비되면 보냅니다(그전에 페이지를 닫으면 사라집니다).
-  var queue = [];
-  var posthog = null;
+  let queue = [];
+  let posthog = null;
 
   function track(name, extra, options) {
     if (!config.posthogKey || !config.posthogHost) return;
-    var props = { variant: state.variant };
+    const props = { variant: state.variant };
     if (state.variant === 'B') props.creator = state.creator;
     if (extra) {
-      for (var k in extra) props[k] = extra[k];
+      for (const k in extra) props[k] = extra[k];
     }
-    var opts = { send_instantly: true };
+    const opts = { send_instantly: true };
     if (options && options.beacon) opts.transport = 'sendBeacon';
     if (posthog) {
       posthog.capture(name, props, opts);
@@ -36,11 +42,11 @@
 
   function loadPosthog() {
     if (!config.posthogKey || !config.posthogHost) return;
-    var script = document.createElement('script');
+    const script = document.createElement('script');
     script.src = POSTHOG_SRC;
     script.async = true;
     script.onload = function () {
-      var ph = window.posthog;
+      const ph = window.posthog;
       if (!ph || typeof ph.init !== 'function') return;
       ph.init(config.posthogKey, {
         api_host: config.posthogHost,
@@ -54,7 +60,7 @@
         advanced_disable_flags: true,
       });
       posthog = ph;
-      var pending = queue;
+      const pending = queue;
       queue = [];
       pending.forEach(function (e) { posthog.capture(e[0], e[1], e[2]); });
     };
@@ -69,7 +75,7 @@
   }
 
   function el(tag, className, text) {
-    var node = document.createElement(tag);
+    const node = document.createElement(tag);
     if (className) node.className = className;
     // 문구는 글자 그대로 넣습니다. \n은 CSS(white-space: pre-line)가 줄바꿈으로 보여 줍니다.
     if (text != null) node.textContent = text;
@@ -82,20 +88,20 @@
 
   function applyCopy() {
     document.querySelectorAll('[data-copy]').forEach(function (node) {
-      var text = lookup(node.getAttribute('data-copy'));
+      const text = lookup(node.getAttribute('data-copy'));
       if (typeof text === 'string') node.textContent = text;
     });
     document.querySelectorAll('[data-href]').forEach(function (node) {
-      var url = config[node.getAttribute('data-href')];
+      const url = config[node.getAttribute('data-href')];
       if (url) node.setAttribute('href', url);
       else node.hidden = true;
     });
   }
 
   function renderA() {
-    var list = document.getElementById('a-steps');
+    const list = document.getElementById('a-steps');
     ((copy.a && copy.a.steps) || []).forEach(function (step) {
-      var item = el('li', 'step');
+      const item = el('li', 'step');
       item.appendChild(el('p', 'step-title', step.title));
       item.appendChild(el('p', 'step-body', step.body));
       list.appendChild(item);
@@ -103,8 +109,8 @@
   }
 
   function wishImage(wish, index) {
-    var frame = el('div', 'wish-photo');
-    var img = document.createElement('img');
+    const frame = el('div', 'wish-photo');
+    const img = document.createElement('img');
     img.alt = wish.name;
     img.decoding = 'async';
     img.loading = index < EAGER_IMAGES ? 'eager' : 'lazy';
@@ -121,12 +127,12 @@
 
   // B의 위시는 B일 때만 그립니다(A는 사진을 받지 않습니다).
   function renderB() {
-    var creator = creators.filter(function (c) { return c.id === TL.shownCreator; })[0];
+    const creator = creators.filter(function (c) { return c.id === TL.shownCreator; })[0];
     if (!creator) return;
     document.getElementById('b-title').textContent = creator.title;
-    var list = document.getElementById('b-wishes');
+    const list = document.getElementById('b-wishes');
     creator.wishes.forEach(function (wish, i) {
-      var item = el('li', 'wish');
+      const item = el('li', 'wish');
       item.appendChild(wishImage(wish, i));
       item.appendChild(el('p', 'wish-reason', wish.reason));
       item.appendChild(el('p', 'wish-meta', wish.name + ' · ' + formatPrice(wish.price)));
@@ -136,10 +142,10 @@
 
   // ---------- 이유 선택 ----------
   function renderReasons() {
-    var box = document.getElementById('reasons');
-    var reasons = (copy.after && copy.after.reasons) || [];
+    const box = document.getElementById('reasons');
+    const reasons = (copy.after && copy.after.reasons) || [];
     reasons.forEach(function (r) {
-      var button = el('button', 'reason', r.label);
+      const button = el('button', 'reason', r.label);
       button.type = 'button';
       button.setAttribute('data-reason', String(r.id));
       button.setAttribute('aria-pressed', 'false');
@@ -152,7 +158,7 @@
   // 한 번 고르면 바꿀 수 없습니다. 다시 방문해도 고른 표시를 보여 주고 다시 보내지 않습니다.
   function lockReasons(id) {
     document.querySelectorAll('#reasons .reason').forEach(function (button) {
-      var chosen = button.getAttribute('data-reason') === String(id);
+      const chosen = button.getAttribute('data-reason') === String(id);
       button.disabled = true;
       button.setAttribute('aria-pressed', chosen ? 'true' : 'false');
       if (chosen) button.classList.add('is-selected');
@@ -169,14 +175,14 @@
   }
 
   // ---------- 화면 전환 ----------
-  var mainScreen = document.getElementById('screen-main');
-  var afterScreen = document.getElementById('screen-after');
+  const mainScreen = document.getElementById('screen-main');
+  const afterScreen = document.getElementById('screen-after');
 
-  var mainScrollY = 0;
+  let mainScrollY = 0;
 
   // 처음 화면으로 돌아오면 보던 위치로 돌아갑니다.
   function show(screen) {
-    var after = screen === 'after';
+    const after = screen === 'after';
     if (after && !mainScreen.hidden) mainScrollY = window.scrollY;
     mainScreen.hidden = after;
     afterScreen.hidden = !after;
@@ -199,7 +205,7 @@
   }
 
   window.addEventListener('popstate', function (event) {
-    var screen = event.state && event.state.tlScreen === 'after' ? 'after' : 'main';
+    const screen = event.state && event.state.tlScreen === 'after' ? 'after' : 'main';
     show(screen);
   });
 
@@ -219,10 +225,10 @@
   }
 
   // tasteletter_wishes_viewed: B 화면이 보인 시간이 2초가 될 때. 숨겨진 시간은 빼고, 그전에 버튼을 누르면 보내지 않습니다.
-  var wishesTimer = null;
-  var wishesRemaining = WISHES_VIEWED_MS;
-  var wishesStartedAt = 0;
-  var wishesDone = false;
+  let wishesTimer = null;
+  let wishesRemaining = WISHES_VIEWED_MS;
+  let wishesStartedAt = 0;
+  let wishesDone = false;
 
   function startWishesTimer() {
     if (wishesDone || wishesTimer !== null) return;

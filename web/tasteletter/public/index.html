@@ -16,70 +16,15 @@
   <script>
     // 배정: 화면을 그리기 전에 A, B와 크리에이터를 정해 <html data-variant>에 적습니다.
     // 저장은 우리 키 하나만 씁니다. 방문자 번호(distinct_id)는 PostHog 저장 키에 맡깁니다.
-    (function () {
-      var STORE_KEY = 'wishshot.tasteletter_2612';
-      var PREVIEW_SOURCES = ['friends', 'test'];
-      var creators = Array.isArray(window.TL_CREATORS) ? window.TL_CREATORS : [];
-      var ids = creators.map(function (c) { return c.id; });
+    (() => {
+      const STORE_KEY = 'wishshot.tasteletter_2612';
+      const PREVIEW_SOURCES = ['friends', 'test'];
+      // 저장하지 않는 A. 콘텐츠가 없거나 배정 중 예상 못 한 오류가 나도 페이지는 열리게 합니다.
+      const fallback = () => ({ variant: 'A', creator: null, ctaSent: false, reason: null });
 
-      function readStore() {
-        try {
-          var raw = window.localStorage.getItem(STORE_KEY);
-          return raw ? JSON.parse(raw) : null;
-        } catch (e) {
-          return null;
-        }
-      }
-
-      function isValid(s) {
-        if (!s || typeof s !== 'object') return false;
-        if (s.variant === 'A') return s.creator === null;
-        // 철회로 목록에서 빠진 크리에이터 번호도 유효합니다(이벤트에는 원래 번호를 보냅니다).
-        return s.variant === 'B' && typeof s.creator === 'number';
-      }
-
-      function pickCreator() {
-        return ids[Math.floor(Math.random() * ids.length)];
-      }
-
-      function previewOverride() {
-        var p = new URLSearchParams(window.location.search);
-        if (PREVIEW_SOURCES.indexOf(p.get('utm_source')) === -1) return null;
-        var v = p.get('variant');
-        if (v === 'A') return { variant: 'A', creator: null };
-        if (v !== 'B' || ids.length === 0) return null;
-        var c = Number(p.get('creator'));
-        return { variant: 'B', creator: ids.indexOf(c) !== -1 ? c : pickCreator() };
-      }
-
-      var state;
-      var persist = true;
-      var override = previewOverride();
-      if (override) {
-        // 미리보기 고정은 저장하지 않고, 저장된 배정과 보냄 표시도 건드리지 않습니다.
-        state = { variant: override.variant, creator: override.creator, ctaSent: false, reason: null };
-        persist = false;
-      } else {
-        var saved = readStore();
-        if (isValid(saved)) {
-          state = saved;
-        } else if (ids.length === 0) {
-          // 콘텐츠가 없으면 B를 보여 줄 수 없습니다. 저장하지 않고 A로 엽니다(검사 스크립트가 배포를 막습니다).
-          state = { variant: 'A', creator: null, ctaSent: false, reason: null };
-          persist = false;
-        } else {
-          var variant = Math.random() < 0.5 ? 'A' : 'B';
-          state = { variant: variant, creator: variant === 'B' ? pickCreator() : null, ctaSent: false, reason: null };
-        }
-      }
-
-      // 화면에 보여 줄 세트: 저장된 번호가 목록에 없으면(동의 철회) 남은 세트 중 번호가 가장 작은 것.
-      var shownCreator = null;
-      if (state.variant === 'B') {
-        shownCreator = ids.indexOf(state.creator) !== -1
-          ? state.creator
-          : ids.slice().sort(function (a, b) { return a - b; })[0];
-      }
+      let state = fallback();
+      let persist = false;
+      let shownCreator = null;
 
       function save() {
         if (!persist) return;
@@ -88,19 +33,73 @@
             variant: state.variant,
             creator: state.creator,
             ctaSent: state.ctaSent === true,
-            reason: typeof state.reason === 'number' ? state.reason : null,
+            reason: Number.isInteger(state.reason) ? state.reason : null,
           }));
         } catch (e) {
           // 저장이 막힌 브라우저: 이번에 보는 동안만 메모리의 배정을 씁니다.
         }
       }
-      save();
 
-      window.TL = {
-        state: state,
-        shownCreator: shownCreator,
-        save: save,
-      };
+      try {
+        const creators = Array.isArray(window.TL_CREATORS) ? window.TL_CREATORS : [];
+        const ids = creators.map((c) => c.id);
+        const isCreatorId = (v) => Number.isInteger(v) && v > 0;
+        const pickCreator = () => ids[Math.floor(Math.random() * ids.length)];
+
+        const readStore = () => {
+          try {
+            const raw = window.localStorage.getItem(STORE_KEY);
+            return raw ? JSON.parse(raw) : null;
+          } catch (e) {
+            return null;
+          }
+        };
+
+        const isValid = (s) => {
+          if (!s || typeof s !== 'object') return false;
+          if (s.variant === 'A') return s.creator === null;
+          // 철회로 목록에서 빠진 크리에이터 번호도 유효합니다(이벤트에는 원래 번호를 보냅니다).
+          return s.variant === 'B' && isCreatorId(s.creator);
+        };
+
+        const previewOverride = () => {
+          const p = new URLSearchParams(window.location.search);
+          if (!PREVIEW_SOURCES.includes(p.get('utm_source'))) return null;
+          const v = p.get('variant');
+          if (v === 'A') return { variant: 'A', creator: null };
+          if (v !== 'B' || ids.length === 0) return null;
+          const c = Number(p.get('creator'));
+          return { variant: 'B', creator: ids.includes(c) ? c : pickCreator() };
+        };
+
+        const override = previewOverride();
+        if (override) {
+          // 미리보기 고정은 저장하지 않고, 저장된 배정과 보냄 표시도 건드리지 않습니다.
+          state = { variant: override.variant, creator: override.creator, ctaSent: false, reason: null };
+        } else if (ids.length > 0) {
+          // 콘텐츠가 없으면 B를 보여 줄 수 없어 저장하지 않는 A로 엽니다(검사 스크립트가 배포를 막습니다).
+          const saved = readStore();
+          if (isValid(saved)) {
+            state = saved;
+          } else {
+            const variant = Math.random() < 0.5 ? 'A' : 'B';
+            state = { variant, creator: variant === 'B' ? pickCreator() : null, ctaSent: false, reason: null };
+          }
+          persist = true;
+        }
+
+        // 화면에 보여 줄 세트: 저장된 번호가 목록에 없으면(동의 철회) 남은 세트 중 번호가 가장 작은 것.
+        if (state.variant === 'B') {
+          shownCreator = ids.includes(state.creator) ? state.creator : ids.slice().sort((a, b) => a - b)[0];
+        }
+        save();
+      } catch (e) {
+        state = fallback();
+        persist = false;
+        shownCreator = null;
+      }
+
+      window.TL = { state, shownCreator, save };
       document.documentElement.setAttribute('data-variant', state.variant);
     })();
   </script>
