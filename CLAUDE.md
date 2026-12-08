@@ -16,6 +16,7 @@ WishShot(위시샷)은 스크린샷으로 저장한 관심 제품을 카테고�
 - 개발 가이드(로컬 실행·DB·Edge Function·빌드·출시·환경 변수): `docs/development.md` — **절차·명령·수치의 정본**
 - 작업 기록: `docs/phases/` — Phase 번호순, 각 문서 끝에 결과 기록. 코드·문서가 "Phase N"으로 가리키는 근거는 여기 있다.
 - 트래킹 플랜(이벤트 택소노미 **정본**): `docs/testing/tracking-plan.md`
+- 웹 페이지(앱과 따로 배포하는 바닐라 웹 — 취향 편지 맛보기): `web/README.md` — **웹 규칙·명령의 정본**. 웹 문구(해요체)와 색(CSS 변수)은 규칙 4·5의 예외
 - 디자인 정본: `docs/design/color_tokens.md`(색), `docs/design/phase-5-visual-spec.md`(토큰 매핑·화면 명세)
 - 개인정보처리방침 원문: `docs/legal/privacy.html` — App Store 방침 URL로 게시하는 원본(`main` 머지로 GitHub Pages에 게시). 고칠 땐 게시 절차와 노션 동기화를 거친다.
 
@@ -129,12 +130,15 @@ docs/
   legal/                      # 개인정보처리방침·지원 페이지 원본
   readme/                     # README 이미지
   archive/                    # 폐기·참고 자산(지시 아님)
+web/                          # 앱과 따로 배포하는 웹 페이지(앱 지문 밖, 루트 ESLint 제외). 규칙·명령은 web/README.md
+  tasteletter-tracking-plan.md # 취향 편지 실험 데이터 정본
+  tasteletter/                # 취향 편지 맛보기(A/B). public/만 Cloudflare Pages에 배포, creators.js·크리에이터 사진은 커밋 안 함(중첩 .gitignore)
 assets/                       # 아이콘·스플래시·헤더 로고(옛 v1 로고는 docs/archive/assets-v1)
 app.json                      # Expo 설정 = 운영(스토어) 정본(플러그인·공유 확장·privacy manifest·CFBundleDevelopmentRegion ko)
 app.config.js                 # APP_VARIANT=development 일 때만 개발용 앱(이름·번들 ID·scheme·공유 확장)으로 덮어씀
 eas.json                      # EAS 빌드 프로필(development / preview / production)
 metro.config.js               # Sentry 메트로 설정(Babel 변환기는 Expo 기본 그대로)
-eslint.config.js              # PostHog·Sentry 직접 import 금지 규칙
+eslint.config.js              # PostHog·Sentry 직접 import 금지 규칙, web/** 제외
 tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
 ```
 

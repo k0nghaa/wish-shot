@@ -5,7 +5,8 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*'],
+    // web/ 은 앱과 따로 도는 바닐라 웹 페이지라 앱 린트 규칙을 적용하지 않는다(web/README.md).
+    ignores: ['dist/*', 'web/**'],
   },
   // 계측·오류 수집 SDK 는 캡슐화 모듈만 import 한다(콘텐츠 미수집 필터를 우회하지 않게).
   {
