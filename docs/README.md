@@ -38,9 +38,9 @@ WishShot(위시샷) 저장소의 문서를 어떤 순서로 읽으면 되는지,
 | 21 | [phase-21](phases/phase-21-purchase-finder.md) | 구매처 링크 찾기 | 2026-11-09 (#42) |
 | 22 | [phase-22](phases/phase-22-account-login.md) | Apple·카카오 로그인, 익명 위시 합치기, 닉네임, 계정 삭제(1.2.0) | 진행 중 |
 | 24 | [phase-24](phases/phase-24-ux-improvements.md) | 탭 순서, 공유 시트 처리, 등록 폼 정리, 알림 | 2026-11-09 (#44) |
-| 25 | [phase-25](phases/phase-25-tasteletter-demo.md) | 취향 편지 수요 실험 웹 페이지(A/B 맛보기), [트래킹 플랜](../web/tasteletter-tracking-plan.md) | 진행 중 |
+| 26 | [phase-26](phases/phase-26-tasteletter-demo.md) | 취향 편지 수요 실험 웹 페이지(A/B 맛보기), [트래킹 플랜](../web/tasteletter-tracking-plan.md) | 진행 중 |
 
-빠진 번호(12·18·19·20·23)는 이 저장소에 기록이 없습니다.
+빠진 번호(12·18·19·20·23·25)는 이 저장소에 기록이 없습니다.
 
 **출시**: 1.0.0(2026-10-04) · 1.0.1(2026-10-20, 계측 내장) · 1.0.2(2026-11-06, Sentry·개발용 앱 분리) · 1.1.0(2026-11-11, 구매처 링크 찾기·알림·탭 순서). 태그 `vX.Y.Z`.
 
