@@ -1,4 +1,4 @@
-// 화면 그리기, 화면 전환, 이벤트. 배정은 index.html <head>의 스크립트가 끝낸 상태(window.TL)입니다.
+// 화면 그리기, 화면 전환, 이벤트. 배정은 index.html <head>의 스크립트가 끝낸 상태(window.tasteletterAssignment)입니다.
 // 이벤트 이름과 속성의 정본은 web/tasteletter-tracking-plan.md 입니다.
 (function () {
   'use strict';
@@ -7,13 +7,13 @@
   const copy = window.TL_COPY || {};
   const creators = Array.isArray(window.TL_CREATORS) ? window.TL_CREATORS : [];
   // 배정 스크립트가 아예 돌지 못했어도 빈 화면이 되지 않게 저장하지 않는 A로 엽니다.
-  const TL = window.TL || {
+  const assignment = window.tasteletterAssignment || {
     state: { variant: 'A', creator: null, ctaSent: false, reason: null },
     shownCreator: null,
     save() {},
   };
-  const state = TL.state;
-  if (!window.TL) document.documentElement.setAttribute('data-variant', 'A');
+  const state = assignment.state;
+  if (!window.tasteletterAssignment) document.documentElement.setAttribute('data-variant', 'A');
 
   const POSTHOG_SRC = 'vendor/posthog-1.457.11.js';
   const WISHES_VIEWED_MS = 2000;
@@ -127,7 +127,7 @@
 
   // B의 위시는 B일 때만 그립니다(A는 사진을 받지 않습니다).
   function renderB() {
-    const creator = creators.filter(function (c) { return c.id === TL.shownCreator; })[0];
+    const creator = creators.filter(function (c) { return c.id === assignment.shownCreator; })[0];
     if (!creator) return;
     document.getElementById('b-title').textContent = creator.title;
     const list = document.getElementById('b-wishes');
@@ -169,7 +169,7 @@
   function selectReason(id) {
     if (typeof state.reason === 'number') return;
     state.reason = id;
-    TL.save();
+    assignment.save();
     lockReasons(id);
     track('tasteletter_reason_selected', { reason: id });
   }
@@ -196,7 +196,7 @@
     cancelWishesViewed();
     if (!state.ctaSent) {
       state.ctaSent = true;
-      TL.save();
+      assignment.save();
       track('tasteletter_cta_tapped');
     }
     // 뒤로 가기(앱 안 브라우저의 화살표, 스와이프)로 처음 화면에 돌아오게 기록을 하나 쌓습니다.
