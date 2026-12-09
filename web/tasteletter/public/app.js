@@ -26,7 +26,8 @@
 
   function track(name, extra, options) {
     if (!config.posthogKey || !config.posthogHost) return;
-    const props = { variant: state.variant };
+    // 프로젝트의 GeoIP 변환이 다시 켜져도 위치를 붙이지 않게 합니다
+    const props = { variant: state.variant, $geoip_disable: true };
     if (state.variant === 'B') props.creator = state.creator;
     if (extra) {
       for (const k in extra) props[k] = extra[k];
