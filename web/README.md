@@ -18,7 +18,7 @@
 | 색 | `public/styles.css`의 CSS 변수(`:root`)로 둡니다. CLAUDE.md 규칙 5(앱 토큰)의 예외입니다 |
 | 공개 저장소 | 이 저장소는 공개입니다. `content/creators.js`와 `images/creators/`(크리에이터 콘텐츠, 사진)는 커밋하지 않습니다. 가짜 데이터의 `creators.example.js`와 `images/example/`만 커밋합니다 |
 | 사진 | 사진 정보(EXIF 등)를 지운 사진만 `public/images/creators/`에 둡니다. 원본은 저장소 밖에 둡니다. 한 장 100KB 이하, jpg, png, webp |
-| 공개 값 | `public/config.js`에는 공개 값만 둡니다(PostHog 프로젝트 키와 주소, App Store 링크, 방침 주소). 비밀 값은 넣지 않습니다 |
+| 공개 값 | `public/config.js`에는 공개 값만 둡니다(PostHog 프로젝트 키와 주소, App Store 링크, 방침 주소, 스티비 폼 전송 주소). 비밀 값은 넣지 않습니다 |
 | 문구 넣기 | 화면 문구와 콘텐츠는 `textContent`로 글자 그대로 넣습니다(`innerHTML` 금지). 문구 안의 `\n`은 CSS(`white-space: pre-line`)로 줄바꿈이 됩니다 |
 | 실험 중 | 문구, 콘텐츠, 배정은 바꾸지 않고 버그만 고칩니다. 크리에이터 번호와 이유 번호는 다시 쓰지 않습니다 |
 
@@ -52,7 +52,7 @@
 | 동의 철회 | 저장된 크리에이터 번호가 `creators.js`에 없으면 남은 세트 중 번호가 가장 작은 것을 보여 주고, 이벤트에는 원래 번호를 보냅니다 |
 | 이벤트 | `app.js`의 `track()` 하나로 보냅니다. `variant`, `creator`(B만), `$geoip_disable: true`를 붙이고 모두 즉시 보냅니다(`send_instantly`). `app_opened`는 `sendBeacon`. SDK 준비 전 이벤트는 메모리 대기열에 담습니다 |
 | 키가 없을 때 | `config.js`의 PostHog 키나 주소가 비어 있으면 SDK를 불러오지 않고 이벤트도 보내지 않습니다 |
-| 출시 알림 | 버튼 누른 뒤 화면의 `#email-slot`에 스티비 폼을 넣습니다(Phase 26 Step 3) |
+| 출시 알림 | 버튼 누른 뒤 화면의 폼(`#email-form`)은 우리 HTML이고, 스티비의 스크립트와 CSS는 불러오지 않습니다. 제출할 때만 `config.js`의 `emailFormUrl`(스티비 "코드로 설치하기"의 form action)로 `email`과 `receiveMarketingMailAgreed=true`를 `fetch`로 보냅니다(쿠키, Referer 없음). 응답에 `@ERROR_MSG`가 없으면 완료, "이미 구독 중인 이메일"이면 이미 제출한 주소로 봅니다. 제출 여부는 저장하지 않고 PostHog 이벤트도 남기지 않습니다. 스티비 폼 설정을 바꿔도 이 폼에는 반영되지 않으니, 동의 문구는 `copy.js`에서 고칩니다 |
 
 ### 로컬에서 보기
 
@@ -81,7 +81,7 @@ node web/tasteletter/scripts/check-content.mjs --example   # creators.example.js
 node web/tasteletter/scripts/check-content.mjs --deploy    # creators.js + config.js 공개 값(deploy.sh가 씀)
 ```
 
-크리에이터가 하나 이상, 크리에이터 번호 중복 없음, 크리에이터마다 위시 10개, 빈 칸 없음, 가격이 원 단위 정수, 사진 파일이 public 안에 있고 100KB 이하, 사진 정보 없음, 이유 번호 중복 없음을 봅니다. `--deploy`는 `config.js`의 값이 모두 있고 App Store 링크에 `ct=tasteletter_2612`가 있는지도 봅니다.
+크리에이터가 하나 이상, 크리에이터 번호 중복 없음, 크리에이터마다 위시 10개, 빈 칸 없음, 가격이 원 단위 정수, 사진 파일이 public 안에 있고 100KB 이하, 사진 정보 없음, 이유 번호 중복 없음, 출시 알림 문구 빈 칸 없음을 봅니다. `--deploy`는 `config.js`의 값이 모두 있고 App Store 링크에 `ct=tasteletter_2612`가 있는지, `emailFormUrl`이 스티비 form action 모양인지도 봅니다.
 
 ### 배포 (사람)
 

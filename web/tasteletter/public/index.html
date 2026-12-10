@@ -144,10 +144,35 @@
       <p id="reason-thanks" class="note" data-copy="after.reasonThanks" hidden></p>
     </section>
 
-    <section class="block" aria-labelledby="email-title">
+    <section id="email-block" class="block" aria-labelledby="email-title">
       <h2 id="email-title" class="section-title" data-copy="after.emailTitle"></h2>
-      <!-- 출시 알림 폼(스티비)이 들어갈 자리 -->
-      <div id="email-slot"></div>
+      <!-- 출시 알림 폼. 제출할 때만 스티비로 보냅니다(app.js). 스티비의 스크립트와 CSS는 불러오지 않습니다. -->
+      <form id="email-form" class="email-form" novalidate>
+        <label for="email-input" class="field-label" data-copy="after.email.label"></label>
+        <input id="email-input" class="field-input" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required>
+        <div class="consent">
+          <label class="consent-row">
+            <input id="consent-privacy" type="checkbox" required>
+            <span class="consent-text" data-copy="after.email.privacyLabel"></span>
+          </label>
+          <details class="consent-detail">
+            <summary data-copy="after.email.detailToggle"></summary>
+            <p data-copy="after.email.privacyDetail"></p>
+          </details>
+        </div>
+        <div class="consent">
+          <label class="consent-row">
+            <input id="consent-ad" type="checkbox" required>
+            <span class="consent-text" data-copy="after.email.adLabel"></span>
+          </label>
+          <details class="consent-detail">
+            <summary data-copy="after.email.detailToggle"></summary>
+            <p data-copy="after.email.adDetail"></p>
+          </details>
+        </div>
+        <button id="email-submit" type="submit" class="button-primary" data-copy="after.email.submit"></button>
+      </form>
+      <p id="email-message" class="email-message" role="status" aria-live="polite" hidden></p>
       <p class="note" data-copy="after.emailNotice"></p>
     </section>
 
