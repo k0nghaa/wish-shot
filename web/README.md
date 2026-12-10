@@ -50,7 +50,7 @@
 | 배정 | 저장된 배정이 없으면 A와 B를 50:50으로 고르고, B면 크리에이터를 같은 확률로 고릅니다. 저장이 막힌 브라우저는 열 때마다 새로 배정합니다 |
 | 미리보기 고정 | `?utm_source=friends&variant=B&creator=2`처럼 `utm_source`가 `friends`나 `test`일 때만 통합니다. 저장하지 않고, 저장된 배정과 보냄 표시도 건드리지 않습니다 |
 | 동의 철회 | 저장된 크리에이터 번호가 `creators.js`에 없으면 남은 세트 중 번호가 가장 작은 것을 보여 주고, 이벤트에는 원래 번호를 보냅니다 |
-| 이벤트 | `app.js`의 `track()` 하나로 보냅니다. `variant`, `creator`(B만)를 붙이고 모두 즉시 보냅니다(`send_instantly`). `app_opened`는 `sendBeacon`. SDK 준비 전 이벤트는 메모리 대기열에 담습니다 |
+| 이벤트 | `app.js`의 `track()` 하나로 보냅니다. `variant`, `creator`(B만), `$geoip_disable: true`를 붙이고 모두 즉시 보냅니다(`send_instantly`). `app_opened`는 `sendBeacon`. SDK 준비 전 이벤트는 메모리 대기열에 담습니다 |
 | 키가 없을 때 | `config.js`의 PostHog 키나 주소가 비어 있으면 SDK를 불러오지 않고 이벤트도 보내지 않습니다 |
 | 출시 알림 | 버튼 누른 뒤 화면의 `#email-slot`에 스티비 폼을 넣습니다(Phase 26 Step 3) |
 
@@ -71,6 +71,7 @@ npx wrangler@4.171.1 pages dev public
 
 - A와 B는 미리보기 고정으로 봅니다: `/?utm_source=test&variant=A`, `/?utm_source=test&variant=B&creator=1`
 - 무작위 배정을 다시 받으려면 개발자 도구에서 localStorage의 `wishshot.tasteletter_2612`를 지웁니다.
+- `config.js`에 키가 있어 로컬에서 본 이벤트도 실험 프로젝트로 갑니다. 판정은 `utm_source=meta`인 방문만 세므로 섞이지 않습니다.
 
 ### 검사
 
