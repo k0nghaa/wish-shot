@@ -7,4 +7,6 @@ window.TL_CONFIG = {
   appStoreUrl: 'https://apps.apple.com/app/apple-store/id6812149556?pt=129399010&ct=tasteletter_2612&mt=8',
   // 개인정보처리방침(docs/legal/privacy.html 게시 주소)
   privacyUrl: 'https://k0nghaa.github.io/wish-shot/legal/privacy.html',
+  // 출시 알림 전송 주소. 스티비 주소록 → 구독 화면 → 구독 폼 → 코드로 설치하기의 <form action> 값입니다
+  emailFormUrl: 'https://stibee.com/api/v1.0/lists/Sdc7oBts9jnv0Uan3BYWZMjkjRnHTg==/public/subscribers',
 };

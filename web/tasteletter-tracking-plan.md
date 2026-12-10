@@ -167,6 +167,9 @@ posthog-js와 PostHog 프로젝트는 아래처럼 설정합니다.
 | 이벤트 속성 `$geoip_disable`                  | `true`                | 프로젝트의 GeoIP 변환이 다시 켜져도 위치를 붙이지 않습니다                               |
 
 
+스티비에는 제출할 때만 이메일 주소와 광고성 정보 수신 동의(`receiveMarketingMailAgreed=true`)를 보냅니다. 쿠키와 이전 주소(Referer)를 붙이지 않아 방문자 번호, 배정, 광고 매개변수는 가지 않습니다. 이메일 제출은 PostHog 이벤트로 남기지 않습니다.
+
+
 ---
 
 ## 11. 열린 항목

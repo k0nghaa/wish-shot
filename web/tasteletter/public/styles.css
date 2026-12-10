@@ -7,6 +7,7 @@
   --color-line: #e5e5ea;
   --color-primary: #000000;
   --color-on-primary: #ffffff;
+  --color-error: #d70015;
 
   --page-width: 480px;
   --gutter: 16px;
@@ -57,7 +58,8 @@ body {
 
 /* 문구 안의 줄바꿈(\n)을 그대로 보여 줍니다. */
 .brand, .eyebrow, .headline, .body, .section-title, .step-title, .step-body,
-.wish-reason, .wish-meta, .note, .reason, .button-primary, .button-secondary {
+.wish-reason, .wish-meta, .note, .reason, .button-primary, .button-secondary,
+.consent-text, .consent-detail p, .email-message {
   white-space: pre-line;
 }
 
@@ -126,6 +128,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 .button-primary { border: 0; background: var(--color-primary); color: var(--color-on-primary); }
+.button-primary:disabled { opacity: 0.5; cursor: default; }
 .button-secondary {
   display: flex;
   align-items: center;
@@ -155,3 +158,29 @@ body {
 .reason:disabled { cursor: default; color: var(--color-text-sub); }
 .reason.is-selected { border-color: var(--color-primary); color: var(--color-text); font-weight: 600; }
 .note { margin: 8px 0 0; color: var(--color-text-sub); font-size: 13px; }
+
+/* 출시 알림 폼 */
+.email-form { display: grid; gap: 12px; }
+.field-label { font-size: 14px; font-weight: 600; }
+.field-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 16px; /* 16px보다 작으면 iOS가 입력할 때 화면을 확대합니다 */
+}
+.field-input:focus { outline: 2px solid var(--color-primary); outline-offset: -1px; }
+.field-input[aria-invalid="true"] { border-color: var(--color-error); }
+.consent { font-size: 14px; }
+.consent-row { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.consent-row input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--color-primary); }
+.consent-detail { margin: 4px 0 0 28px; color: var(--color-text-sub); font-size: 13px; }
+.consent-detail summary { cursor: pointer; }
+.consent-detail p { margin: 6px 0 0; }
+.email-message { margin: 12px 0 0; font-size: 14px; }
+.email-message.is-error { color: var(--color-error); }
+.email-message.is-done { margin-top: 0; padding: 16px; border-radius: 12px; background: var(--color-surface); font-weight: 600; }

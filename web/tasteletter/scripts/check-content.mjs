@@ -13,6 +13,12 @@ const WISHES_PER_CREATOR = 10;
 const MAX_IMAGE_BYTES = 100 * 1024;
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const CAMPAIGN = 'ct=tasteletter_2612';
+// 스티비 '코드로 설치하기'의 form action 모양
+const EMAIL_FORM_URL = /^https:\/\/stibee\.com\/api\/v1\.0\/lists\/[^/?#]+\/public\/subscribers$/;
+const EMAIL_COPY_KEYS = [
+  'label', 'privacyLabel', 'privacyDetail', 'adLabel', 'adDetail', 'detailToggle', 'submit',
+  'done', 'already', 'errorEmpty', 'errorFormat', 'errorPrivacy', 'errorAd', 'errorSend',
+];
 
 const args = new Set(process.argv.slice(2));
 const publicDir = resolve(dirname(fileURLToPath(import.meta.url)), '../public');
@@ -153,13 +159,16 @@ if (copy !== undefined) {
       if (!isFilledString(r?.label)) fail(`copy.js 이유 ${i + 1}: label 비어 있음`);
     });
   }
+  for (const key of EMAIL_COPY_KEYS) {
+    if (!isFilledString(copy?.after?.email?.[key])) fail(`copy.js: after.email.${key} 비어 있음`);
+  }
 }
 
 // ---------- 공개 값(배포 때만) ----------
 if (args.has('--deploy')) {
   const config = loadGlobal('config.js', 'TL_CONFIG');
   if (config !== undefined) {
-    for (const key of ['posthogKey', 'posthogHost', 'appStoreUrl', 'privacyUrl']) {
+    for (const key of ['posthogKey', 'posthogHost', 'appStoreUrl', 'privacyUrl', 'emailFormUrl']) {
       if (!isFilledString(config?.[key])) fail(`config.js: ${key} 비어 있음`);
     }
     for (const key of ['posthogHost', 'appStoreUrl', 'privacyUrl']) {
@@ -167,6 +176,9 @@ if (args.has('--deploy')) {
     }
     if (isFilledString(config?.appStoreUrl) && !config.appStoreUrl.includes(CAMPAIGN)) {
       fail(`config.js: appStoreUrl에 ${CAMPAIGN} 없음`);
+    }
+    if (isFilledString(config?.emailFormUrl) && !EMAIL_FORM_URL.test(config.emailFormUrl)) {
+      fail('config.js: emailFormUrl은 스티비 코드로 설치하기의 form action 주소(https://stibee.com/api/v1.0/lists/.../public/subscribers)');
     }
   }
 }

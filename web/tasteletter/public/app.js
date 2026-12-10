@@ -175,6 +175,97 @@
     track('tasteletter_reason_selected', { reason: id });
   }
 
+  // ---------- 출시 알림 ----------
+  // 제출할 때만 스티비로 이메일 주소와 광고성 정보 수신 동의를 보냅니다. 쿠키와 이전 주소(Referer)를 붙이지 않아
+  // 방문자 번호, 배정, 광고 매개변수는 가지 않습니다. 제출 여부는 저장하지 않고 PostHog 이벤트도 남기지 않습니다.
+  // 보내는 값과 응답 읽기는 스티비 "코드로 설치하기"의 스크립트(stb_subscribe_form.js)와 같습니다.
+  const EMAIL_TIMEOUT_MS = 10000;
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  let emailSending = false;
+
+  function emailCopy(key) {
+    return lookup('after.email.' + key) || '';
+  }
+
+  function showEmailMessage(key, kind) {
+    const box = document.getElementById('email-message');
+    box.textContent = key ? emailCopy(key) : '';
+    box.className = 'email-message' + (kind ? ' is-' + kind : '');
+    box.hidden = !key;
+  }
+
+  function onEmailSubmit(event) {
+    event.preventDefault();
+    if (emailSending) return;
+    const input = document.getElementById('email-input');
+    const privacy = document.getElementById('consent-privacy');
+    const ad = document.getElementById('consent-ad');
+    const email = input.value.trim();
+    let error = null;
+    let target = null;
+    if (!email) { error = 'errorEmpty'; target = input; }
+    else if (!EMAIL_PATTERN.test(email)) { error = 'errorFormat'; target = input; }
+    else if (!privacy.checked) { error = 'errorPrivacy'; target = privacy; }
+    else if (!ad.checked) { error = 'errorAd'; target = ad; }
+    input.setAttribute('aria-invalid', target === input ? 'true' : 'false');
+    if (error) {
+      showEmailMessage(error, 'error');
+      target.focus();
+      return;
+    }
+    sendEmail(email);
+  }
+
+  function finishEmail(key) {
+    document.getElementById('email-form').hidden = true;
+    showEmailMessage(key, 'done');
+  }
+
+  function sendEmail(email) {
+    emailSending = true;
+    const button = document.getElementById('email-submit');
+    button.disabled = true;
+    showEmailMessage(null);
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(function () { controller.abort(); }, EMAIL_TIMEOUT_MS) : null;
+    fetch(config.emailFormUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'email=' + encodeURIComponent(email) + '&receiveMarketingMailAgreed=true',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error('status ' + res.status);
+        return res.text();
+      })
+      .then(function (text) {
+        // 실패하면 응답 첫 줄에 <!--@ERROR_MSG:...--> 가 붙습니다.
+        if (text.indexOf('@ERROR_MSG') === -1) finishEmail('done');
+        else if (text.indexOf('이미 구독 중인 이메일') !== -1) finishEmail('already');
+        else throw new Error('rejected');
+      })
+      .catch(function () {
+        showEmailMessage('errorSend', 'error');
+      })
+      .then(function () {
+        if (timer) clearTimeout(timer);
+        emailSending = false;
+        button.disabled = false;
+      });
+  }
+
+  function setupEmailForm() {
+    // 전송 주소가 없으면 폼을 보여 주지 않습니다(배포 검사가 막습니다).
+    if (!config.emailFormUrl) {
+      document.getElementById('email-block').hidden = true;
+      return;
+    }
+    document.getElementById('email-form').addEventListener('submit', onEmailSubmit);
+  }
+
   // ---------- 화면 전환 ----------
   const mainScreen = document.getElementById('screen-main');
   const afterScreen = document.getElementById('screen-after');
@@ -267,6 +358,7 @@
     if (state.variant === 'B') renderB();
     else renderA();
     renderReasons();
+    setupEmailForm();
 
     document.getElementById('cta').addEventListener('click', onCta);
     document.getElementById('app-link').addEventListener('click', function () {
