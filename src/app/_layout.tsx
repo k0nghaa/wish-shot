@@ -10,6 +10,7 @@ import { OnboardingTargetProvider } from '@/components/Onboarding/onboardingTarg
 import { ShareIntentHandler } from '@/components/ShareIntentHandler';
 import { SnackbarHost } from '@/components/SnackbarHost';
 import { identifyUser, initAnalytics, installJsErrorCapture } from '@/lib/analytics';
+import { applyUpdateOnLaunch } from '@/lib/appUpdate';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring';
 import { hydrateNotifications } from '@/lib/notifications';
 import {
@@ -66,7 +67,10 @@ function AuthGate() {
       if (cancelled || (!loaded && next.kind === 'unreadable')) return;
       setState(next);
     });
-    void loadStartState().then((first) => {
+    // 새 OTA 업데이트가 있으면 스플래시를 유지한 채 적용한다(최대 3초, 넘기면 다음 콜드스타트).
+    // 공유 시트로 열렸으면 확인하지 않는다 — 다시 시작하면 받은 공유를 잃을 수 있다.
+    const updateCheck = wasLaunchedByShare() ? Promise.resolve() : applyUpdateOnLaunch();
+    void Promise.all([loadStartState(), updateCheck]).then(([first]) => {
       loaded = true;
       if (!cancelled) setState(first);
     });

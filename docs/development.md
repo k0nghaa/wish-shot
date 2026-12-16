@@ -99,6 +99,7 @@ npx eas-cli update --branch production --platform ios --environment production -
 
 - production 채널이 `production` branch를 구독합니다. 개발용 앱(dev client)으로 먼저 확인한 뒤 올립니다.
 - `--platform ios`를 붙입니다. 기본값은 웹 번들까지 내보내다 실패할 수 있습니다(앱 설정에 web 플랫폼이 남아 있음). `--environment production`은 EAS production 환경 변수를 번들에 넣습니다.
+- 적용 시점: 앱을 켤 때 스플래시를 유지한 채 최대 3초 동안 새 업데이트를 받아 바로 적용합니다(`src/lib/appUpdate.ts`, 새로 설치한 사람도 첫 실행부터 반영). 3초를 넘기거나 공유 시트로 열렸으면 다음 콜드스타트에 적용됩니다. 사용 중·앞으로 돌아올 때는 다시 시작하지 않습니다. 이 동작은 이 코드가 든 OTA를 한 번 받은 뒤부터라, 그 첫 OTA는 기존 사용자에게 예전처럼 다음 콜드스타트에 반영됩니다.
 - 깨진 번들은 마지막 정상 번들(또는 내장 번들)로 폴백합니다. 고친 업데이트를 다시 publish해 롤백합니다.
 - OTA 뒤 Sentry 소스맵은 수동으로 올립니다. `eas update`가 export할 때 `dist`에 소스맵을 이미 만듭니다(eas-cli `--dump-sourcemap` 기본):
 
