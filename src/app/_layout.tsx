@@ -113,19 +113,12 @@ function AuthGate() {
   const keepDeleting = pathname === '/account/deleting';
 
   // 웜스타트(백그라운드 → 앞으로)에 새 OTA 업데이트가 있으면 '업데이트 중' 화면을 띄우고 받아서 다시 시작한다.
-  // 다시 시작하면 보던 화면이 초기화되므로, 작성 중인 폼·로그인·계정 화면·링크붙이기 모드·공유 처리 중에는 하지 않는다.
+  // 다시 시작하면 보던 화면이 초기화되므로, 잃을 것이 없는 목록 화면(RELOADABLE_PATHS)에서만 한다. 폼·상세·계정 화면 등
+  // 나머지는 모두 제외 — 새 화면을 만들어도 기본으로 제외된다. 링크붙이기 모드·공유 처리 중에도 하지 않는다.
   const { hasShareIntent } = useShareIntentContext();
   const { attachLink } = useGlobalSearchParams<{ attachLink?: string }>();
   const updating = useUpdateOnForeground(
-    () =>
-      appReady &&
-      !hasShareIntent &&
-      !attachLink &&
-      !formOpen &&
-      !formUnderSignIn &&
-      pathname !== '/sign-in' &&
-      !pathname.startsWith('/account/') &&
-      !pathname.startsWith('/dev/'),
+    () => appReady && !hasShareIntent && !attachLink && RELOADABLE_PATHS.some((p) => p.test(pathname)),
   );
 
   if (!state) return null; // 스플래시 유지
@@ -191,6 +184,9 @@ function AuthGate() {
     </OnboardingTargetProvider>
   );
 }
+
+// 웜스타트에 새 업데이트로 다시 시작해도 되는 화면: 탭 4개(전체·카테고리·알림·검색)와 카테고리별·태그별 목록.
+const RELOADABLE_PATHS = [/^\/$/, /^\/categories$/, /^\/notifications$/, /^\/search$/, /^\/category\/[^/]+$/, /^\/tag\/[^/]+$/];
 
 // 첫 화면 상태 읽기. 읽지 못하면(unreadable) "세션 없음"이 아니므로 스플래시를 유지한 채 다시 읽고, 3번 실패하면
 // 그 상태 그대로 첫 화면(로그인 화면 자리)에 보인다.

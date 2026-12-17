@@ -1,5 +1,7 @@
 import * as Updates from 'expo-updates';
 
+import { colorsDark } from '@/constants/theme';
+
 // 새 업데이트가 있는지 확인하는 데 기다리는 최대 시간. 넘기면 없는 것으로 보고 진행한다.
 const CHECK_TIMEOUT_MS = 3000;
 // 새 업데이트를 찾은 뒤 내려받기를 기다리는 최대 시간. 넘기면 지금 화면으로 진행하고, 내려받기는 뒤에서 이어져
@@ -36,9 +38,23 @@ export async function downloadNewUpdate(onFound?: () => void): Promise<boolean> 
   }
 }
 
+/**
+ * 다시 시작하는 동안 expo-updates 가 띄우는 화면. 스플래시(검정 배경)와 '업데이트 중' 화면(UpdatingOverlay)과 같은
+ * 검정 배경 + 가운데 로딩 표시로 맞춰, 내려받기 → 다시 시작 → 스플래시가 흰 화면 없이 이어지게 한다.
+ */
+export const RELOAD_SCREEN = {
+  backgroundColor: colorsDark.bg,
+  spinnerColor: colorsDark.textSub,
+} as const;
+
 /** 받아 둔 업데이트로 앱을 다시 시작한다. 보던 화면은 초기화된다. */
 export async function reloadApp(): Promise<void> {
-  await Updates.reloadAsync().catch(() => undefined);
+  await Updates.reloadAsync({
+    reloadScreenOptions: {
+      backgroundColor: RELOAD_SCREEN.backgroundColor,
+      spinner: { enabled: true, color: RELOAD_SCREEN.spinnerColor, size: 'medium' },
+    },
+  }).catch(() => undefined);
 }
 
 /**
