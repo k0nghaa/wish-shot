@@ -12,7 +12,7 @@ import { SnackbarHost } from '@/components/SnackbarHost';
 import { UpdatingOverlay } from '@/components/UpdatingOverlay';
 import { useUpdateOnForeground } from '@/hooks/useUpdateOnForeground';
 import { identifyUser, initAnalytics, installJsErrorCapture } from '@/lib/analytics';
-import { applyUpdateOnLaunch } from '@/lib/appUpdate';
+import { applyUpdateOnLaunch, prefetchUpdate } from '@/lib/appUpdate';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring';
 import { hydrateNotifications } from '@/lib/notifications';
 import {
@@ -70,8 +70,10 @@ function AuthGate() {
       setState(next);
     });
     // 새 OTA 업데이트가 있으면 스플래시를 유지한 채 적용한다(확인 최대 3초, 찾으면 내려받기 최대 15초. 넘기면 다음에 적용).
-    // 공유 시트로 열렸으면 확인하지 않는다 — 다시 시작하면 받은 공유를 잃을 수 있다.
-    const updateCheck = wasLaunchedByShare() ? Promise.resolve() : applyUpdateOnLaunch();
+    // 공유 시트로 열렸으면 다시 시작하지 않고 뒤에서 받아 두기만 한다 — 다시 시작하면 받은 공유를 잃을 수 있다.
+    let updateCheck: Promise<void> = Promise.resolve();
+    if (wasLaunchedByShare()) prefetchUpdate();
+    else updateCheck = applyUpdateOnLaunch();
     void Promise.all([loadStartState(), updateCheck]).then(([first]) => {
       loaded = true;
       if (!cancelled) setState(first);
