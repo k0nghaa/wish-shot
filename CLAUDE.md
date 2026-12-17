@@ -85,6 +85,7 @@ src/
     usePurchaseLinkSearch.ts  # 구매처 링크 찾기 호출·결과 보관, 저장 뒤 3분 안에 도착하면 빈 링크에만 붙임
     useItemSelection.ts       # 다중 선택·일괄 이동·삭제
     useNotifications.ts       # 기기 안 알림 저장소 구독(탭 배지·타일 상태·알림 목록)
+    useUpdateOnForeground.ts  # 웜스타트에 새 OTA를 받아 다시 시작(안전한 화면에서만, '업데이트 중' 화면 = UpdatingOverlay)
   lib/
     queries/                  # 데이터 레이어(아래 절). 화면·훅은 @/lib/queries 만 import
     ocr/                      # OcrEngine 인터페이스 + VisionOcrEngine·MockOcrEngine. 화면은 @/lib/ocr 만 import
@@ -95,6 +96,7 @@ src/
     accountSimulation.ts      # __DEV__ 계정 결과 흉내(설정에서 함수마다 결과를 골라 화면 확인)
     supportMail.ts            # 지원 메일·문의 번호(계정 id 앞 8자)
     analytics.ts              # PostHog 캡슐화(키 없으면 no-op)
+    appUpdate.ts              # OTA 확인(3초)·내려받기(15초)·다시 시작. 콜드스타트는 스플래시 유지 중 적용
     monitoring.ts             # Sentry 캡슐화(DSN 없으면 no-op)
     normalize.ts              # 중복 판정 정규화(단일 소스)
     imageBytes.ts             # uri → 바이트, ensureFileReady(iCloud 미다운로드 폴링)·ImageNotReadyError·logImageDiag(__DEV__ 진단)

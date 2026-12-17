@@ -1,4 +1,4 @@
-import { Stack, usePathname } from 'expo-router';
+import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import { ShareIntentProvider, useShareIntentContext } from 'expo-share-intent';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef, useState } from 'react';
@@ -9,6 +9,8 @@ import { hasSeenOnboarding, markOnboardingSeen } from '@/components/Onboarding/o
 import { OnboardingTargetProvider } from '@/components/Onboarding/onboardingTarget';
 import { ShareIntentHandler } from '@/components/ShareIntentHandler';
 import { SnackbarHost } from '@/components/SnackbarHost';
+import { UpdatingOverlay } from '@/components/UpdatingOverlay';
+import { useUpdateOnForeground } from '@/hooks/useUpdateOnForeground';
 import { identifyUser, initAnalytics, installJsErrorCapture } from '@/lib/analytics';
 import { applyUpdateOnLaunch } from '@/lib/appUpdate';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring';
@@ -67,7 +69,7 @@ function AuthGate() {
       if (cancelled || (!loaded && next.kind === 'unreadable')) return;
       setState(next);
     });
-    // 새 OTA 업데이트가 있으면 스플래시를 유지한 채 적용한다(최대 3초, 넘기면 다음 콜드스타트).
+    // 새 OTA 업데이트가 있으면 스플래시를 유지한 채 적용한다(확인 최대 3초, 찾으면 내려받기 최대 15초. 넘기면 다음에 적용).
     // 공유 시트로 열렸으면 확인하지 않는다 — 다시 시작하면 받은 공유를 잃을 수 있다.
     const updateCheck = wasLaunchedByShare() ? Promise.resolve() : applyUpdateOnLaunch();
     void Promise.all([loadStartState(), updateCheck]).then(([first]) => {
@@ -109,6 +111,22 @@ function AuthGate() {
   const nextFormUnderSignIn = formOpen || (pathname === '/sign-in' && formUnderSignIn);
   if (nextFormUnderSignIn !== formUnderSignIn) setFormUnderSignIn(nextFormUnderSignIn);
   const keepDeleting = pathname === '/account/deleting';
+
+  // 웜스타트(백그라운드 → 앞으로)에 새 OTA 업데이트가 있으면 '업데이트 중' 화면을 띄우고 받아서 다시 시작한다.
+  // 다시 시작하면 보던 화면이 초기화되므로, 작성 중인 폼·로그인·계정 화면·링크붙이기 모드·공유 처리 중에는 하지 않는다.
+  const { hasShareIntent } = useShareIntentContext();
+  const { attachLink } = useGlobalSearchParams<{ attachLink?: string }>();
+  const updating = useUpdateOnForeground(
+    () =>
+      appReady &&
+      !hasShareIntent &&
+      !attachLink &&
+      !formOpen &&
+      !formUnderSignIn &&
+      pathname !== '/sign-in' &&
+      !pathname.startsWith('/account/') &&
+      !pathname.startsWith('/dev/'),
+  );
 
   if (!state) return null; // 스플래시 유지
 
@@ -169,6 +187,7 @@ function AuthGate() {
       <OnboardingGate kind={kind} />
       {/* 앱 전체 스낵바(1개): FullWindowOverlay 에 그려 네이티브 모달 위에도 보인다. 보일 것이 없으면 그리지 않는다. */}
       <SnackbarHost />
+      <UpdatingOverlay visible={updating} />
     </OnboardingTargetProvider>
   );
 }
