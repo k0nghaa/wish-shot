@@ -58,7 +58,7 @@ body {
 }
 
 /* 문구 안의 줄바꿈(\n)을 그대로 보여 줍니다. */
-.brand, .headline, .body, .section-title, .feature-title, .feature-body,
+.brand, .headline, .body, .after-title, .after-body, .section-title, .feature-title, .feature-body,
 .wish-reason, .wish-meta, .letter-title, .letter-subtitle, .wish-grid-title, .note, .reason, .button-primary, .button-secondary,
 .consent-text, .consent-detail p, .email-message {
   white-space: pre-line;
@@ -176,6 +176,10 @@ body {
 }
 
 /* 버튼 누른 뒤 화면 */
+.after-hero { display: flex; flex-direction: column; align-items: center; padding: 36px 0; margin-bottom: 25px; text-align: center; }
+.after-icon { display: block; margin-bottom: 40px; color: var(--color-primary); }
+.after-title { margin: 0 0 12px; font-size: 26px; line-height: 1.35; font-weight: 700; letter-spacing: -0.02em; }
+.after-body { margin: 0; color: var(--color-text-faint); font-size: 15px; line-height: 1.5; }
 .block { margin-bottom: 32px; }
 .reasons { display: grid; gap: 8px; }
 .reason {
