@@ -1,7 +1,6 @@
 /**
  * 개인정보 안내(NFR-3) — 단일 소스.
  * - PRIVACY_NOTICE.summary: 등록 화면에서 첫 이미지 업로드 때 한 번 뜨는 짧은 요약(모달).
- * - PRIVACY_NOTICE.sections: 설정 화면에서 항목별로 보여 주는 자세한 안내.
  * - PRIVACY_SCREEN: 설정 > 개인정보 보호 화면(app/privacy). 섹션마다 요약 + '자세히 알아보기' 시트 본문(detail).
  * 내용은 docs/legal/privacy.html 과 정합해야 한다(Phase 10 불변식 6 — 방침 선행).
  * 내용을 바꿔 기존 사용자에게 요약을 다시 보여야 하면 register.tsx 의 PRIVACY_NOTICE_KEY 를 바꾼다.
@@ -10,7 +9,7 @@
 // 개인정보처리방침 게시 주소(docs/legal/privacy.html 의 GitHub Pages 게시본).
 export const PRIVACY_POLICY_URL = 'https://k0nghaa.github.io/wish-shot/legal/privacy.html';
 
-// 설정 > 개인정보 보호의 '자세히 알아보기' 시트 본문 겸 설정 화면 안내 본문(같은 문구를 두 곳이 쓴다).
+// 설정 > 개인정보 보호의 '자세히 알아보기' 시트 본문.
 const LINK_DETAIL =
   '등록 화면에서 AI 분석으로 제품명이 채워지면(저장하기 전에도) 제품명·브랜드와 캡처에서 알아낸 판매처(사이트 주소 또는 쇼핑몰 이름)로 판매처 링크를 찾습니다(Anthropic 웹 검색). 캡처에 주소가 보인 쇼핑몰에는 제품명이 그 쇼핑몰의 검색어로 전송됩니다.\n\n' +
   '링크를 넣기 전에 찾은 링크 주소와 그 쇼핑몰 주소를 악성 사이트 확인(Google Web Risk)에 보냅니다. 검색 결과 링크의 주소에는 제품명(브랜드 포함 가능)이 들어갈 수 있습니다. 사진·인식된 텍스트 원문·메모는 보내지 않습니다.';
@@ -38,43 +37,7 @@ export const PRIVACY_NOTICE = {
     '사진은 기기에서 글자를 읽고, 본인만 접근하는 비공개 저장소에 저장합니다.\n\n' +
     '자동 채움에는 인식된 글자(직접 고른 경우 제품 영역 사진)를, 이어지는 링크 찾기에는 제품명·브랜드·캡처에 보인 판매처를 외부 AI·검색 서비스로 보냅니다. 저장한 위시의 인식된 글자와 AI 결과는 정확도 개선을 위해 보관합니다.\n\n' +
     '사용 통계와 오류 정보는 해외 서비스로 보냅니다. 사진·입력 내용은 포함하지 않습니다.\n\n' +
-    '자세한 내용은 설정 > 개인정보 안내에서 볼 수 있습니다.',
-  sections: [
-    {
-      heading: '사진과 글자 인식',
-      body: '이미지는 기기에서 OCR로 분석되고, 본인만 접근하는 비공개 저장소에만 저장됩니다.',
-    },
-    {
-      heading: 'AI 자동 채움',
-      body:
-        'AI 정제(Anthropic)에는 인식된 텍스트만 전송됩니다. 텍스트가 부족하거나 ‘제품 영역으로 분석’을 누른 경우에는 직접 선택한 제품 영역만 ‘분석’을 누를 때 전송되며 저장하지 않습니다.\n\n' +
-        '위시를 저장하면 그 위시의 인식된 텍스트와 AI 결과를 정확도 개선과 오류 분석을 위해 서버에 보관합니다. 저장하지 않은 분석은 기록하지 않습니다. 위시를 삭제하면 그 위시의 인식 텍스트와 AI 결과도 지웁니다.',
-    },
-    {
-      heading: '링크 찾기',
-      body: LINK_DETAIL,
-    },
-    {
-      heading: '로그인',
-      body: LOGIN_DETAIL,
-    },
-    {
-      heading: '계정 삭제',
-      body: DELETE_DETAIL,
-    },
-    {
-      heading: '사용 통계',
-      body: ANALYTICS_DETAIL,
-    },
-    {
-      heading: '오류 수집',
-      body: ERRORS_DETAIL,
-    },
-    {
-      heading: '수집하지 않는 것',
-      body: EXCLUDED_DETAIL,
-    },
-  ],
+    '자세한 내용은 설정 > 개인정보 보호에서 볼 수 있습니다.',
 } as const;
 
 export type PrivacySectionId =

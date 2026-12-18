@@ -17,9 +17,9 @@ import {
 import { showSnackbar } from '@/lib/snackbar';
 import { inquiryNumber, lostAccountMailUrl, SUPPORT_EMAIL } from '@/lib/supportMail';
 
-// 설정 맨 위 '계정' 영역(설정 화면이 그린다).
-// 로그인했을 때: 닉네임 · 이메일(표시만) · 로그인 방법(누를 수 없음) · 로그아웃 · 계정 삭제(빨간 글자)
-// 익명일 때: 로그인(값 "로그인 안 함") · 계정 삭제
+// 설정 맨 위 '계정' 영역(설정 화면이 그린다). 카드 두 장: 위는 정보·진입 행, 아래는 버튼 행.
+// 로그인했을 때: [닉네임 · 이메일(표시만) · 로그인 방법(누를 수 없음) · 개인정보 보호] [로그아웃 · 계정 삭제(빨간 글자)]
+// 익명일 때: [로그인(값 "로그인 안 함") · 개인정보 보호] [계정 삭제]
 // 합치지 못한 위시가 남아 있으면 "합치지 못한 위시 12개 · 다시 시도" 행(익명 세션까지 못 쓰게 되면 "문의하기").
 
 const PROVIDER_LABEL: Record<SignInProvider, string> = { apple: 'Apple', kakao: '카카오' };
@@ -139,40 +139,51 @@ export function AccountSection() {
   }
 
   const deleteRow = <ActionRow key="delete" label="계정 삭제" color={colors.error} onPress={() => router.push('/account/delete')} />;
+  const privacyRow = <DisclosureRow key="privacy" label="개인정보 보호" onPress={() => router.push('/privacy')} />;
 
   if (!account) return null;
 
   return (
-    <View>
+    <View style={styles.section}>
       <Text style={styles.sectionLabel}>계정</Text>
       {account.kind === 'signed_in' ? (
-        <FormCard>
-          <DisclosureRow
-            label="닉네임"
-            value={account.nickname}
-            onPress={() => router.push({ pathname: '/account/nickname', params: { mode: 'edit' } })}
-          />
-          {account.email ? <ValueRow label="이메일" value={account.email} /> : null}
-          <ValueRow label="로그인 방법" value={PROVIDER_LABEL[account.provider]} />
-          {account.pendingMerge ? pendingRow(account.pendingMerge) : null}
-          <ActionRow label="로그아웃" onPress={confirmSignOut} />
-          {deleteRow}
-        </FormCard>
+        <>
+          <FormCard>
+            <DisclosureRow
+              label="닉네임"
+              value={account.nickname}
+              onPress={() => router.push({ pathname: '/account/nickname', params: { mode: 'edit' } })}
+            />
+            {account.email ? <ValueRow label="이메일" value={account.email} /> : null}
+            <ValueRow label="로그인 방법" value={PROVIDER_LABEL[account.provider]} />
+            {account.pendingMerge ? pendingRow(account.pendingMerge) : null}
+            {privacyRow}
+          </FormCard>
+          <FormCard>
+            <ActionRow label="로그아웃" onPress={confirmSignOut} />
+            {deleteRow}
+          </FormCard>
+        </>
       ) : (
-        <FormCard>
-          <DisclosureRow
-            label="로그인"
-            value="로그인 안 함"
-            onPress={() => router.push({ pathname: '/account/sign-in', params: { from: 'settings' } })}
-          />
-          {deleteRow}
-        </FormCard>
+        <>
+          <FormCard>
+            <DisclosureRow
+              label="로그인"
+              value="로그인 안 함"
+              onPress={() => router.push({ pathname: '/account/sign-in', params: { from: 'settings' } })}
+            />
+            {privacyRow}
+          </FormCard>
+          <FormCard>{deleteRow}</FormCard>
+        </>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // 카드 두 장 사이도 설정 화면의 간격(spacing.two)과 같게.
+  section: { gap: spacing.two },
   sectionLabel: {
     fontSize: 13,
     fontWeight: '600',
