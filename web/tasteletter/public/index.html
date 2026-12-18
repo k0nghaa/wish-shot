@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>위시샷</title>
-  <meta name="description" content="나와 취향이 비슷한 사람의 위시를 받아보세요.">
+  <meta name="description" content="나와 취향이 비슷한 사람의 위시리스트에서 내가 찾던 물건을 발견해 보세요.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="위시샷 취향 편지">
-  <meta property="og:description" content="나와 취향이 비슷한 사람의 위시를 받아보세요.">
+  <meta property="og:title" content="위시샷 취향편지">
+  <meta property="og:description" content="나와 취향이 비슷한 사람의 위시리스트에서 내가 찾던 물건을 발견해 보세요.">
   <link rel="stylesheet" href="styles.css">
   <!-- 콘텐츠와 공개 값은 배정 스크립트보다 먼저 불러옵니다. -->
   <script src="config.js"></script>
@@ -106,17 +106,19 @@
 </head>
 <body>
   <main id="screen-main" class="screen">
-    <header class="intro">
-      <p class="brand" data-copy="common.brand"></p>
-      <p class="eyebrow" data-copy="common.eyebrow"></p>
+    <header class="intro intro-main">
       <h1 class="headline" data-copy="common.headline"></h1>
-      <p class="body" data-copy="common.body"></p>
+      <p class="brand" data-copy="common.brand"></p>
+      <p class="body intro-body" data-copy="common.body"></p>
     </header>
 
     <!-- 가운데 구간: A와 B는 여기만 다릅니다. -->
-    <section class="middle only-a" aria-labelledby="a-title">
-      <h2 id="a-title" class="section-title" data-copy="a.title"></h2>
-      <ol id="a-steps" class="steps"></ol>
+    <section class="middle only-a">
+      <!-- 꾸밈 그림(우편함에 든 편지). 크기는 SVG 원본(300×155) 그대로 둡니다. -->
+      <div class="post" aria-hidden="true">
+        <img src="images/tasteletter-post.svg" alt="" width="300" height="155">
+      </div>
+      <ul id="a-features" class="features"></ul>
     </section>
     <section class="middle only-b" aria-labelledby="b-title">
       <h2 id="b-title" class="section-title creator-title"></h2>

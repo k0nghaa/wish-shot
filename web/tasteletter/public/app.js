@@ -87,10 +87,20 @@
     return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원';
   }
 
+  // 조각 배열 문구: 조각마다 글자 그대로 넣고, em 조각은 <strong>으로 감쌉니다(innerHTML을 쓰지 않습니다).
+  function fillSegments(node, segments) {
+    node.textContent = '';
+    segments.forEach(function (seg) {
+      if (!seg || typeof seg.text !== 'string') return;
+      node.appendChild(seg.em ? el('strong', 'em', seg.text) : document.createTextNode(seg.text));
+    });
+  }
+
   function applyCopy() {
     document.querySelectorAll('[data-copy]').forEach(function (node) {
       const text = lookup(node.getAttribute('data-copy'));
       if (typeof text === 'string') node.textContent = text;
+      else if (Array.isArray(text)) fillSegments(node, text);
     });
     document.querySelectorAll('[data-href]').forEach(function (node) {
       const url = config[node.getAttribute('data-href')];
@@ -100,11 +110,11 @@
   }
 
   function renderA() {
-    const list = document.getElementById('a-steps');
-    ((copy.a && copy.a.steps) || []).forEach(function (step) {
-      const item = el('li', 'step');
-      item.appendChild(el('p', 'step-title', step.title));
-      item.appendChild(el('p', 'step-body', step.body));
+    const list = document.getElementById('a-features');
+    ((copy.a && copy.a.features) || []).forEach(function (feature) {
+      const item = el('li', 'feature');
+      item.appendChild(el('p', 'feature-title', feature.title));
+      item.appendChild(el('p', 'feature-body', feature.body));
       list.appendChild(item);
     });
   }
