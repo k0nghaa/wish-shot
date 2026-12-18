@@ -52,7 +52,7 @@
 | 동의 철회 | 저장된 크리에이터 번호가 `creators.js`에 없으면 남은 세트 중 번호가 가장 작은 것을 보여 주고, 이벤트에는 원래 번호를 보냅니다 |
 | 이벤트 | `app.js`의 `track()` 하나로 보냅니다. `variant`, `creator`(B만), `$geoip_disable: true`를 붙이고 모두 즉시 보냅니다(`send_instantly`). `app_opened`는 `sendBeacon`. SDK 준비 전 이벤트는 메모리 대기열에 담습니다 |
 | 키가 없을 때 | `config.js`의 PostHog 키나 주소가 비어 있으면 SDK를 불러오지 않고 이벤트도 보내지 않습니다 |
-| 출시 알림 | 버튼 누른 뒤 화면의 하단 고정 버튼('출시 알람 받기')을 누르면 하단 시트(`#notify-sheet`)가 열립니다. 시트를 열면 기록을 하나 쌓아서 앱 안 브라우저의 뒤로 가기로 시트만 닫히고, 키보드가 올라오면 시트가 그 위로 올라갑니다. 시트 안 폼(`#email-form`)은 우리 HTML이고, 스티비의 스크립트와 CSS는 불러오지 않습니다. 제출할 때만 `config.js`의 `emailFormUrl`(스티비 "코드로 설치하기"의 form action)로 `email`과 `receiveMarketingMailAgreed=true`를 `fetch`로 보냅니다(쿠키, Referer 없음). 응답에 `@ERROR_MSG`가 없거나 "이미 구독 중인 이메일"이면 완료로 보고, 시트를 닫고 하단 버튼을 '신청이 완료되었어요'(누를 수 없음)로 바꿉니다. 제출 여부는 저장하지 않고 PostHog 이벤트도 남기지 않습니다. 스티비 폼 설정을 바꿔도 이 폼에는 반영되지 않으니, 동의 문구는 `copy.js`에서 고칩니다 |
+| 출시 알림 | 버튼 누른 뒤 화면의 하단 고정 버튼('출시 알림 받기')을 누르면 하단 시트(`#notify-sheet`)가 열립니다. 시트를 열면 기록을 하나 쌓아서 앱 안 브라우저의 뒤로 가기로 시트만 닫히고, 키보드가 올라오면 시트가 그 위로 올라갑니다. 시트 안 폼(`#email-form`)은 우리 HTML이고, 스티비의 스크립트와 CSS는 불러오지 않습니다. 제출할 때만 `config.js`의 `emailFormUrl`(스티비 "코드로 설치하기"의 form action)로 `email`과 `receiveMarketingMailAgreed=true`를 `fetch`로 보냅니다(쿠키, Referer 없음). 응답에 `@ERROR_MSG`가 없거나 "이미 구독 중인 이메일"이면 완료로 보고, 시트를 닫고 하단 버튼을 '신청이 완료되었어요'(누를 수 없음)로 바꿉니다. 제출 여부는 저장하지 않고 PostHog 이벤트도 남기지 않습니다. 스티비 폼 설정을 바꿔도 이 폼에는 반영되지 않으니, 동의 문구는 `copy.js`에서 고칩니다 |
 
 ### 로컬에서 보기
 
