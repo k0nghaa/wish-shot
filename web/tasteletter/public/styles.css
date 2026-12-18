@@ -58,7 +58,7 @@ body {
 }
 
 /* 문구 안의 줄바꿈(\n)을 그대로 보여 줍니다. */
-.brand, .headline, .body, .section-title, .step-title, .step-body,
+.brand, .headline, .body, .section-title, .feature-title, .feature-body,
 .wish-reason, .wish-meta, .note, .reason, .button-primary, .button-secondary,
 .consent-text, .consent-detail p, .email-message {
   white-space: pre-line;
@@ -78,11 +78,13 @@ body {
 
 .section-title { margin: 0 0 16px; font-size: 18px; font-weight: 700; }
 
-/* A 가운데 구간 */
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.step { padding: 20px; border-radius: 16px; background: var(--color-surface); }
-.step-title { margin: 0 0 4px; font-weight: 700; }
-.step-body { margin: 0; color: var(--color-text-sub); font-size: 15px; }
+/* A 가운데 구간: 꾸밈 그림 + 특징 카드 3장 */
+.post { margin-bottom: 24px; display: flex; justify-content: center; }
+.post img { display: block; flex: none; }
+.features { list-style: none; margin: 0; padding: 8px; display: grid; gap: 20px; }
+.feature { padding: 32px 24px; border-radius: 16px; background: var(--color-surface); }
+.feature-title { margin: 0; font-size: 18px; font-weight: 700; }
+.feature-body { margin: 0; color: var(--color-text-sub); font-size: 15px; }
 
 /* B 가운데 구간 */
 .wishes {

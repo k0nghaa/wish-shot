@@ -110,11 +110,11 @@
   }
 
   function renderA() {
-    const list = document.getElementById('a-steps');
-    ((copy.a && copy.a.steps) || []).forEach(function (step) {
-      const item = el('li', 'step');
-      item.appendChild(el('p', 'step-title', step.title));
-      item.appendChild(el('p', 'step-body', step.body));
+    const list = document.getElementById('a-features');
+    ((copy.a && copy.a.features) || []).forEach(function (feature) {
+      const item = el('li', 'feature');
+      item.appendChild(el('p', 'feature-title', feature.title));
+      item.appendChild(el('p', 'feature-body', feature.body));
       list.appendChild(item);
     });
   }
