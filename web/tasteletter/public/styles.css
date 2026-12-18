@@ -58,7 +58,7 @@ body {
 }
 
 /* 문구 안의 줄바꿈(\n)을 그대로 보여 줍니다. */
-.brand, .headline, .body, .after-title, .after-body, .section-title, .feature-title, .feature-body,
+.brand, .headline, .body, .reason-question, .after-title, .after-body, .section-title, .feature-title, .feature-body,
 .wish-reason, .wish-meta, .letter-title, .letter-subtitle, .wish-grid-title, .note, .reason, .button-primary, .button-secondary,
 .consent-text, .consent-detail p, .email-message {
   white-space: pre-line;
@@ -181,15 +181,18 @@ body {
 .after-title { margin: 0 0 12px; font-size: 26px; line-height: 1.35; font-weight: 700; letter-spacing: -0.02em; }
 .after-body { margin: 0; color: var(--color-text-faint); font-size: 15px; line-height: 1.5; }
 .block { margin-bottom: 32px; }
-.reasons { display: grid; gap: 8px; }
+.reason-question { margin: 0 0 12px; font-size: 16px; line-height: 1.5; font-weight: 700; }
+.reasons { display: grid; gap: 12px; }
 .reason {
   width: 100%;
-  padding: 14px 16px;
-  border: 1px solid var(--color-line);
-  border-radius: 12px;
-  background: var(--color-bg);
+  padding: 14px 19px; /* 테두리 1px를 빼서 시안의 15px 20px에 맞춥니다 */
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
   text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
