@@ -59,7 +59,7 @@ body {
 
 /* 문구 안의 줄바꿈(\n)을 그대로 보여 줍니다. */
 .brand, .headline, .body, .section-title, .feature-title, .feature-body,
-.wish-reason, .wish-meta, .note, .reason, .button-primary, .button-secondary,
+.wish-reason, .wish-meta, .letter-title, .letter-subtitle, .wish-grid-title, .note, .reason, .button-primary, .button-secondary,
 .consent-text, .consent-detail p, .email-message {
   white-space: pre-line;
 }
@@ -78,7 +78,7 @@ body {
 
 .section-title { margin: 0 0 16px; font-size: 18px; font-weight: 700; }
 
-/* A 가운데 구간: 꾸밈 그림 + 특징 카드 3장 */
+/* A 꾸밈 그림 + 특징 카드 3장(특징 카드는 A, B 공통) */
 .post { margin-bottom: 24px; display: flex; justify-content: center; }
 .post img { display: block; flex: none; }
 .features { list-style: none; margin: 0; padding: 8px; display: grid; gap: 20px; }
@@ -86,29 +86,55 @@ body {
 .feature-title { margin: 0; font-size: 18px; font-weight: 700; }
 .feature-body { margin: 0; color: var(--color-text-sub); font-size: 15px; }
 
-/* B 가운데 구간 */
+/* B 첫 화면: 위시리스트 소개 + 대표 위시 */
+.letter { margin-bottom: 20px; padding: 0 20px; }
+.letter-title { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 700; letter-spacing: -0.01em; }
+.letter-subtitle { margin: 0; color: var(--color-text-sub); font-size: 14px; line-height: 1.45; }
+.featured { display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 12px; }
+.featured .wish-photo { flex: none; width: 96px; }
+.featured .wish-text { flex: 1; min-width: 0; }
+.featured .wish-reason { margin: 0 0 6px; font-size: 16px; line-height: 1.4; }
+.featured .wish-reason::before { content: "\201C"; }
+.featured .wish-reason::after { content: "\201D"; }
+.see-all {
+  display: block;
+  margin: 4px auto 0;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* B 나머지 위시 */
+.wish-grid { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--color-line); }
+.wish-grid-title { margin: 0 0 16px; font-size: 18px; line-height: 1.4; font-weight: 700; }
 .wishes {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 16px;
+  gap: 30px 16px;
 }
 .wish-photo {
-  /* 사진을 받기 전에 자리를 잡아 둡니다. */
-  aspect-ratio: 1 / 1;
-  border-radius: 12px;
+  /* 캡처 화면의 위쪽(상품 사진)이 보이게 세로형으로 자릅니다. 사진을 받기 전에 자리를 잡아 둡니다. */
+  aspect-ratio: 3 / 4;
   background: var(--color-surface);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.wish-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wish-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
 .wish-photo-fallback { padding: 12px; text-align: center; color: var(--color-text-sub); font-size: 14px; }
-.wish-reason { margin: 10px 0 2px; font-weight: 600; font-size: 15px; line-height: 1.4; }
-.wish-meta { margin: 0; color: var(--color-text-sub); font-size: 13px; }
+.wish-reason { margin: 16px 0 4px; font-weight: 600; font-size: 14px; line-height: 1.45; }
+.wish-meta { margin: 0; color: var(--color-text-sub); font-size: 12px; line-height: 1.4; }
+
 
 .page-footer { margin-top: 40px; text-align: center; }
 .privacy-link { color: var(--color-text-sub); font-size: 13px; }

@@ -9,7 +9,8 @@ import { dirname, extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
-const WISHES_PER_CREATOR = 10;
+// 첫 번째는 첫 화면의 대표 위시, 나머지 7개는 2열로 보여 줍니다.
+const WISHES_PER_CREATOR = 8;
 const MAX_IMAGE_BYTES = 100 * 1024;
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const CAMPAIGN = 'ct=tasteletter_2612';
@@ -129,6 +130,8 @@ if (creators !== undefined) {
       else if (seen.has(creator.id)) fail(`${label}: id 중복`);
       else seen.add(creator.id);
       if (!isFilledString(creator?.title)) fail(`${label}: title 비어 있음`);
+      if (!isFilledString(creator?.subtitle)) fail(`${label}: subtitle 비어 있음`);
+      if (!isFilledString(creator?.moreTitle)) fail(`${label}: moreTitle 비어 있음`);
       const wishes = creator?.wishes;
       if (!Array.isArray(wishes) || wishes.length !== WISHES_PER_CREATOR) {
         fail(`${label}: 위시는 ${WISHES_PER_CREATOR}개 (지금 ${Array.isArray(wishes) ? wishes.length : 0}개)`);
@@ -136,8 +139,8 @@ if (creators !== undefined) {
       (Array.isArray(wishes) ? wishes : []).forEach((wish, wi) => {
         const where = `${label} 위시 ${wi + 1}`;
         if (!isFilledString(wish?.reason)) fail(`${where}: reason 비어 있음`);
+        if (!isFilledString(wish?.brand)) fail(`${where}: brand 비어 있음`);
         if (!isFilledString(wish?.name)) fail(`${where}: name 비어 있음`);
-        if (!isPositiveInt(wish?.price)) fail(`${where}: price는 원 단위 정수(쉼표 없이)`);
         checkImage(where, wish?.image);
       });
     });
