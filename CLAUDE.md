@@ -16,6 +16,7 @@ WishShot(위시샷)은 스크린샷으로 저장한 관심 제품을 카테고�
 - 개발 가이드(로컬 실행·DB·Edge Function·빌드·출시·환경 변수): `docs/development.md` — **절차·명령·수치의 정본**
 - 작업 기록: `docs/phases/` — Phase 번호순, 각 문서 끝에 결과 기록. 코드·문서가 "Phase N"으로 가리키는 근거는 여기 있다.
 - 트래킹 플랜(이벤트 택소노미 **정본**): `docs/testing/tracking-plan.md`
+- 웹 페이지(앱과 따로 배포하는 바닐라 웹 — 취향 편지 맛보기): `web/README.md` — **웹 규칙·명령의 정본**. 웹 문구(해요체)와 색(CSS 변수)은 규칙 4·5의 예외
 - 디자인 정본: `docs/design/color_tokens.md`(색), `docs/design/phase-5-visual-spec.md`(토큰 매핑·화면 명세)
 - 개인정보처리방침 원문: `docs/legal/privacy.html` — App Store 방침 URL로 게시하는 원본(`main` 머지로 GitHub Pages에 게시). 고칠 땐 게시 절차와 노션 동기화를 거친다.
 
@@ -84,6 +85,7 @@ src/
     usePurchaseLinkSearch.ts  # 구매처 링크 찾기 호출·결과 보관, 저장 뒤 3분 안에 도착하면 빈 링크에만 붙임
     useItemSelection.ts       # 다중 선택·일괄 이동·삭제
     useNotifications.ts       # 기기 안 알림 저장소 구독(탭 배지·타일 상태·알림 목록)
+    useUpdateOnForeground.ts  # 웜스타트에 새 OTA를 받아 다시 시작(안전한 화면에서만, '업데이트 중' 화면 = UpdatingOverlay)
   lib/
     queries/                  # 데이터 레이어(아래 절). 화면·훅은 @/lib/queries 만 import
     ocr/                      # OcrEngine 인터페이스 + VisionOcrEngine·MockOcrEngine. 화면은 @/lib/ocr 만 import
@@ -94,6 +96,7 @@ src/
     accountSimulation.ts      # __DEV__ 계정 결과 흉내(설정에서 함수마다 결과를 골라 화면 확인)
     supportMail.ts            # 지원 메일·문의 번호(계정 id 앞 8자)
     analytics.ts              # PostHog 캡슐화(키 없으면 no-op)
+    appUpdate.ts              # OTA 확인(3초)·내려받기(15초)·다시 시작. 콜드스타트는 스플래시 유지 중 적용
     monitoring.ts             # Sentry 캡슐화(DSN 없으면 no-op)
     normalize.ts              # 중복 판정 정규화(단일 소스)
     imageBytes.ts             # uri → 바이트, ensureFileReady(iCloud 미다운로드 폴링)·ImageNotReadyError·logImageDiag(__DEV__ 진단)
@@ -119,7 +122,7 @@ supabase/
     find-purchase-links/      # 구매처 링크: index(흐름·한도) · logic(순수 판정) · malls(몰 사전) · prompt · site(카페24 검색) · safety(Web Risk) · verify(접속 확인)
     cleanup-orphan-images/    # 고아 이미지 주간 스윕(service_role, x-cron-secret)
     check-signup/ merge-anonymous/ delete-account/  # 계정: 가입 확인·익명 위시 합치기·계정 삭제(각 index + 순수 판정 logic.ts, verify_jwt=false — 함수가 토큰 검증)
-  tests/                      # SQL Editor 용 검증 SQL(rls·audit·accounts·quota·purchase_link_quota·metrics·parse_failures) + Deno 시험(*_test.ts — 전부 돌릴 땐 --allow-read) + parse_quota_live
+  tests/                      # SQL Editor 용 검증·조회 SQL + Deno 시험(목록·실행 방법: docs/development.md)
 docs/
   README.md                   # 문서 안내 — 읽는 순서·작업 기록 목록·용어
   development.md              # 개발 가이드 — 절차·명령·수치 정본
@@ -129,12 +132,15 @@ docs/
   legal/                      # 개인정보처리방침·지원 페이지 원본
   readme/                     # README 이미지
   archive/                    # 폐기·참고 자산(지시 아님)
+web/                          # 앱과 따로 배포하는 웹 페이지(앱 지문 밖, 루트 ESLint 제외). 규칙·명령은 web/README.md
+  tasteletter-tracking-plan.md # 취향 편지 실험 데이터 정본
+  tasteletter/                # 취향 편지 맛보기(A/B). public/만 Cloudflare Pages에 배포, creators.js·크리에이터 사진은 커밋 안 함(중첩 .gitignore)
 assets/                       # 아이콘·스플래시·헤더 로고(옛 v1 로고는 docs/archive/assets-v1)
 app.json                      # Expo 설정 = 운영(스토어) 정본(플러그인·공유 확장·privacy manifest·CFBundleDevelopmentRegion ko)
 app.config.js                 # APP_VARIANT=development 일 때만 개발용 앱(이름·번들 ID·scheme·공유 확장)으로 덮어씀
 eas.json                      # EAS 빌드 프로필(development / preview / production)
 metro.config.js               # Sentry 메트로 설정(Babel 변환기는 Expo 기본 그대로)
-eslint.config.js              # PostHog·Sentry 직접 import 금지 규칙
+eslint.config.js              # PostHog·Sentry 직접 import 금지 규칙, web/** 제외
 tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
 ```
 

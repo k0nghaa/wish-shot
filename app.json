@@ -2,7 +2,7 @@
   "expo": {
     "name": "WishShot",
     "slug": "wish-shot",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "wishshot",
@@ -11,7 +11,8 @@
       "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://u.expo.dev/13c8e5d2-653f-4e14-975b-f006e0a13471"
+      "url": "https://u.expo.dev/13c8e5d2-653f-4e14-975b-f006e0a13471",
+      "checkAutomatically": "ON_ERROR_RECOVERY"
     },
     "ios": {
       "bundleIdentifier": "com.k0nghaa.wishshot",

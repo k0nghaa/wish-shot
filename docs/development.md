@@ -99,6 +99,11 @@ npx eas-cli update --branch production --platform ios --environment production -
 
 - production 채널이 `production` branch를 구독합니다. 개발용 앱(dev client)으로 먼저 확인한 뒤 올립니다.
 - `--platform ios`를 붙입니다. 기본값은 웹 번들까지 내보내다 실패할 수 있습니다(앱 설정에 web 플랫폼이 남아 있음). `--environment production`은 EAS production 환경 변수를 번들에 넣습니다.
+- 적용 시점(`src/lib/appUpdate.ts`): 새 업데이트 확인은 최대 3초, 찾으면 내려받기를 최대 15초 기다린 뒤 앱을 다시 시작해 적용합니다. 시간을 넘기면 지금 화면으로 진행하고, 확인·내려받기는 뒤에서 이어져 다음에 적용됩니다.
+  - expo-updates의 자동 확인은 끄고 이 코드만 확인합니다(`app.json` `updates.checkAutomatically: "ON_ERROR_RECOVERY"` — 새 번들이 켜지자마자 죽을 때만 스스로 확인해 복구). 1.2.1 빌드부터의 설정입니다.
+  - 콜드스타트: 스플래시를 유지한 채 적용합니다(새로 설치한 사람도 첫 실행부터 반영). 공유 시트로 열렸으면 다시 시작하지 않고 뒤에서 받아 두기만 합니다(다음 콜드스타트에 적용).
+  - 웜스타트(백그라운드 → 앞으로, `useUpdateOnForeground`): '업데이트 중' 화면을 띄우고 적용합니다. 보던 화면은 초기화됩니다. 다시 시작하는 화면은 탭 4개와 카테고리별·태그별 목록뿐이고(`RELOADABLE_PATHS`, 새 화면은 기본으로 제외), 그 밖의 화면·링크붙이기 모드·공유 처리 중에는 내려받기만 하고 다시 시작하지 않습니다. '업데이트 중' 화면과 다시 시작 화면(`reloadScreenOptions`)은 스플래시와 같은 검정 배경입니다.
+  - 이 코드는 1.2.1 빌드부터 들어 있습니다. 1.2.0 빌드는 이 코드가 든 OTA를 한 번 받은 뒤부터라, 그 첫 OTA는 예전처럼 다음 콜드스타트에 반영됩니다.
 - 깨진 번들은 마지막 정상 번들(또는 내장 번들)로 폴백합니다. 고친 업데이트를 다시 publish해 롤백합니다.
 - OTA 뒤 Sentry 소스맵은 수동으로 올립니다. `eas update`가 export할 때 `dist`에 소스맵을 이미 만듭니다(eas-cli `--dump-sourcemap` 기본):
 
@@ -195,6 +200,7 @@ npx tsc --noEmit
 - RLS·GRANT·함수 권한·Storage 정책 점검은 `supabase/tests/audit.sql`(읽기 전용 한 문장 — 결과가 표 하나로 나옴)을 같은 방식으로 실행합니다.
 - 테스트 지표(링크 보유율·AI 정제 상태 분포·필드 수정률·추천 채택률)는 `supabase/tests/metrics.sql` 을 같은 방식으로 실행합니다(블록마다 코호트 시작 시각이 고정돼 있고, 개발자 uid는 `ops.internal_users`에서 읽음).
 - 요청 한도 검증은 `supabase/tests/quota.sql`(권한 확인 + 트랜잭션 안 동작 시험 후 rollback), AI 정제 실패 원인 조회는 `supabase/tests/parse_failures.sql` 을 같은 방식으로 실행합니다.
+- Claude 호출량(정제·구매처 찾기 호출 수 대비 실제 저장 수, 링크 찾기 실패 사유)은 `supabase/tests/claude_usage.sql`(읽기만)을 같은 방식으로 실행합니다. 금액은 Anthropic Console에서 봅니다.
 - 요청 한도 실제 동작 시험은 `supabase/tests/parse_quota_live.ts`(Deno, 공개 anon 키만 사용)로 합니다. 사용자 시간당 한도를 시크릿으로 잠시 낮춘 뒤 실행하고 바로 되돌립니다(실행 방법은 파일 상단 주석).
 - `src/types/database.ts` 는 자동 생성 파일이라 직접 수정하지 않습니다.
 
@@ -362,6 +368,10 @@ npx supabase@2.121.0 secrets set PURCHASE_LIMIT_USER_HOURLY=10 PURCHASE_LIMIT_US
 - 실패 원인은 `ops.purchase_link_failures`에 남습니다(사용자·한국 날짜·사유·횟수 — 내용 없음).
 - 후보를 확인할 시험 때만 `PURCHASE_DEBUG_LOG=1`로 후보 주소·제목을 함수 로그에 남기고, 시험 뒤 지웁니다.
 - 네이버 검색 API는 약관(AI 입력·처리 금지) 때문에 쓰지 않습니다.
+
+## 웹 페이지 (`web/`, Phase 26)
+
+앱과 따로 Cloudflare Pages에 배포하는 바닐라 웹 페이지(취향 편지 맛보기 A/B)입니다. 로컬 실행·검사·배포 명령은 [`web/README.md`](../web/README.md)가 정본입니다. `web/`은 앱 지문(runtimeVersion) 밖이라 스토어 빌드·OTA에 섞이지 않습니다 — 웹 작업에서 루트 `package.json`·`.gitignore`를 건드리지 않습니다.
 
 ## 참고: 옛 웹 코드
 

@@ -1,0 +1,5 @@
+# 공개 저장소라 크리에이터 콘텐츠와 사진은 커밋하지 않습니다(creators.example.js와 예시 사진만 커밋).
+public/content/creators.js
+public/images/creators/
+# wrangler 로컬 실행 기록
+.wrangler/
