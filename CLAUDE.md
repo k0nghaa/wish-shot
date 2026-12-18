@@ -60,7 +60,9 @@ src/
     item/[id]/edit.tsx        # 편집: 필드·태그·카테고리·이미지 교체(OCR 없음). 다른 위시와 이름이 겹치면 막음. 링크붙이기로 들어오면 링크를 미리 채움
     category/[id].tsx         # 카테고리별 목록('uncategorized' = 미분류)
     tag/[name].tsx            # 태그별 목록
-    settings.tsx              # 설정: 계정(로그인·닉네임·이메일·로그아웃·계정 삭제·합치지 못한 위시)·개인정보 안내·의견 보내기. __DEV__ 도구(계정 결과 흉내·세션 초기화·이메일 로그인·연결 실패·서버 거절·새 설치 흉내·온보딩 다시 보기·썸네일 백필·계측 토글·오류·크래시 시험)
+    settings.tsx              # 설정: 계정(카드 2장 — 위: 로그인 또는 닉네임·이메일·로그인 방법·합치지 못한 위시·개인정보 보호 / 아래: 로그아웃·계정 삭제)·의견 보내기. __DEV__ 도구(계정 결과 흉내·세션 초기화·이메일 로그인·연결 실패·서버 거절·새 설치 흉내·온보딩 다시 보기·썸네일 백필·계측 토글·오류·크래시 시험)
+    privacy/index.tsx         # 개인정보 보호(설정 > 개인정보 보호): 요약 카드(방침 링크) + 묶음별 안내 카드(위시 담기·계정·품질 개선)
+    privacy/[section].tsx     # '자세히 알아보기' 반시트(formSheet): ✕·제목·세부 내용. [✕ 줄, ScrollView] 두 개만(아래 '개발 환경 주의')
     dev/email-login.tsx       # 개발용 이메일 로그인 — 정상 흐름 미도달, __DEV__ 왕복용
     +native-intent.ts         # 공유 딥링크: 첫 실행이면 '/', 앱이 켜져 있으면 이동 없음(공유 처리기가 처리)
   components/
@@ -78,6 +80,8 @@ src/
     TagInput.tsx
     RegionSelectSheet.tsx     # 제품 영역 지정 시트(크롭)
     ImageZoomModal.tsx        # 등록·편집 사진 원본 미리보기
+    ScreenHeader.tsx          # 스택 화면 헤더(‹ 뒤로 / 가운데 제목) — 설정·개인정보 보호
+    TextLink.tsx              # 카드 안 파란 글 링크('자세히 알아보기 ›' 등, colors.link)
     OverwriteDialog.tsx, EmptyState.tsx, TabHeaderLogo.tsx
     Onboarding/               # 첫 실행 온보딩: 카드 3장(CardMock 모션) → 탭바 코치마크 → 등록 폼 코치마크. 플래그 wishshot.onboardingShown
   hooks/
@@ -110,7 +114,7 @@ src/
     formatDate.ts, formatPrice.ts
   constants/
     theme.ts                  # 디자인 토큰(라이트) + colorsDark(상세 뷰어·스낵바·사진 확대창의 어두운 면에만)
-    privacy.ts                # 개인정보 안내 문구 단일 소스(바꿔서 다시 보이려면 register 의 PRIVACY_NOTICE_KEY 도 바꾼다)
+    privacy.ts                # 개인정보 문구 단일 소스: 등록 첫 고지 요약(PRIVACY_NOTICE — 바꿔서 다시 보이려면 register 의 PRIVACY_NOTICE_KEY 도 바꾼다)·개인정보 보호 화면(PRIVACY_SCREEN — 요약·자세히)·방침 주소(PRIVACY_POLICY_URL)
   types/database.ts           # supabase gen types 자동 생성(직접 수정 금지)
 modules/expo-vision-ocr/      # 자작 OCR 네이티브 모듈. ios/ 아래는 fingerprint 에 들어간다
 supabase/
@@ -210,6 +214,7 @@ tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
 
 - **개발 서버는 `--tunnel` 필수.** 이 PC/네트워크에서 기본 LAN 모드는 아이폰이 접속하지 못한다("Could not connect to the server"). `@expo/ngrok`은 devDependency로 설치돼 있다.
 - **React Compiler가 켜져 있다(`app.json` `experiments.reactCompiler`).** 컴포넌트·훅 안에서 모듈 수준 `let` 변수를 직접 읽거나 쓰지 않는다 — 컴파일러가 모듈 변수를 바뀌지 않는 값으로 보고 `const next = queued; queued = null; open(next)`를 `queued = null; open(queued)`로 바꿔 `null`을 넘긴 실제 사례가 있다(공유 처리기, 2026-11-10). 모듈 상태는 컴포넌트 밖 함수(예: `takeQueued()`)로만 다룬다. 변환 결과는 `@babel/core`로 `babel-preset-expo`를 caller `{ name: 'metro', platform: 'ios', supportsReactCompiler: true }`로 돌려 확인할 수 있다.
+- **formSheet 안 ScrollView는 [머리 1개, ScrollView] 구조로.** react-native-screens는 시트 높이에 맞춰 ScrollView 크기를 정할 때 같은 부모 아래 뷰가 2개 이하일 때만 맞춘다(아니면 `FormSheet with ScrollView expects at most 2 subviews` 경고, ScrollView가 위를 덮어 머리의 버튼이 눌리지 않음). Fabric은 레이아웃만 있는 View를 네이티브에서 없애므로(view flattening) 머리 View에는 `collapsable={false}`를 주고, 감싸는 View 대신 배경색은 `_layout.tsx`의 `contentStyle`로 준다. 예: `privacy/[section].tsx`.
 - **runtimeVersion(fingerprint)에 들어가는 파일.** `.gitignore`·`eas.json`(파일 전체), `modules/expo-vision-ocr/ios/`, `app.json`·`app.config.js`의 **값**(주석은 아님), 의존성, `package.json` scripts의 `start`·`web`·`lint`, 아이콘·스플래시 이미지가 바뀌면 값이 달라져 이후 OTA가 기존 스토어 빌드 사용자에게 가지 않는다. JS만 바꾸는 작업에 이 파일들이 섞이면 멈추고 알린다. 확인 명령은 위 "명령어".
 - **iOS prebuild는 Windows에서 불가.** `npx expo prebuild --platform ios`는 스킵/실패한다. config plugin 검증은 `npx expo config --type introspect`로 하고, 실제 iOS 네이티브 생성·빌드는 **EAS 클라우드**에서 일어난다. Mac은 Xcode Organizer 크래시 열람 같은 보조 용도로만 쓴다.
 - iOS 설치·공유 시트 동작 등 실기기 검증은 사람이 한다.
