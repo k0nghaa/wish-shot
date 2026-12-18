@@ -21,7 +21,7 @@ import { colors, hairlineWidth, radius, spacing, type } from '@/constants/theme'
  * - FormRow: 라벨 좌 / 값 우(children) 한 줄. required(*) 표시 지원.
  * - FormLineInput: FormRow 안의 한 줄 입력. 넘치면 앞부분을 보이고 오른쪽 끝을 페이드로 흐린다(옆으로 밀어 볼 수 있음).
  * - FormBlock: 라벨 위 / 전체폭 children 아래(메모·태그 등).
- * - DisclosureRow: 라벨 좌 / 값 + › 우, 탭 가능(카테고리 선택 등).
+ * - DisclosureRow: 라벨 좌 / 값 + › 우, 탭 가능(카테고리 선택 등). 값이 없는 진입 행은 › 만.
  */
 
 export function FormCard({ children }: { children: ReactNode }) {
@@ -181,14 +181,21 @@ export function FormBlock({ label, children }: { label: string; children: ReactN
   );
 }
 
-export function DisclosureRow({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
+export function DisclosureRow({ label, value, onPress }: { label: string; value?: string; onPress: () => void }) {
   return (
-    <TouchableOpacity style={styles.row} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`}>
+    <TouchableOpacity
+      style={styles.row}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${label}: ${value}` : label}
+    >
       <Text style={styles.label}>{label}</Text>
       <View style={styles.discValueWrap}>
-        <Text style={styles.discValue} numberOfLines={1}>
-          {value}
-        </Text>
+        {value ? (
+          <Text style={styles.discValue} numberOfLines={1}>
+            {value}
+          </Text>
+        ) : null}
         <SymbolView name="chevron.right" size={14} tintColor={colors.silverDark} weight="semibold" />
       </View>
     </TouchableOpacity>
