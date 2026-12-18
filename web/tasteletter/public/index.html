@@ -112,16 +112,26 @@
       <p class="body intro-body" data-copy="common.body"></p>
     </header>
 
-    <!-- 가운데 구간: A와 B는 여기만 다릅니다. -->
+    <!-- 가운데 구간: A는 꾸밈 그림 + 특징 카드, B는 대표 위시 + 특징 카드 + 나머지 위시입니다. 특징 카드는 둘이 같습니다. -->
     <section class="middle only-a">
       <!-- 꾸밈 그림(우편함에 든 편지). 크기는 SVG 원본(300×155) 그대로 둡니다. -->
       <div class="post" aria-hidden="true">
         <img src="images/tasteletter-post.svg" alt="" width="300" height="155">
       </div>
-      <ul id="a-features" class="features"></ul>
     </section>
-    <section class="middle only-b" aria-labelledby="b-title">
-      <h2 id="b-title" class="section-title creator-title"></h2>
+    <!-- B 첫 화면: 위시리스트 소개 + 대표 위시(첫 번째 위시) -->
+    <section class="letter only-b" aria-labelledby="b-title">
+      <h2 id="b-title" class="letter-title"></h2>
+      <p id="b-subtitle" class="letter-subtitle"></p>
+      <div id="b-featured" class="featured"></div>
+      <button id="see-all" type="button" class="see-all" data-copy="b.seeAll"></button>
+    </section>
+
+    <ul id="features" class="features"></ul>
+
+    <!-- B 나머지 위시(두 번째부터) -->
+    <section class="wish-grid only-b" aria-labelledby="b-grid-title">
+      <h2 id="b-grid-title" class="wish-grid-title"></h2>
       <ul id="b-wishes" class="wishes"></ul>
     </section>
 

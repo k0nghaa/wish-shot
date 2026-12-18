@@ -83,10 +83,6 @@
     return node;
   }
 
-  function formatPrice(n) {
-    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원';
-  }
-
   // 조각 배열 문구: 조각마다 글자 그대로 넣고, em 조각은 <strong>으로 감쌉니다(innerHTML을 쓰지 않습니다).
   function fillSegments(node, segments) {
     node.textContent = '';
@@ -109,8 +105,9 @@
     });
   }
 
-  function renderA() {
-    const list = document.getElementById('a-features');
+  // 특징 카드(A, B 공통)
+  function renderFeatures() {
+    const list = document.getElementById('features');
     ((copy.a && copy.a.features) || []).forEach(function (feature) {
       const item = el('li', 'feature');
       item.appendChild(el('p', 'feature-title', feature.title));
@@ -136,18 +133,38 @@
     return frame;
   }
 
+  // 이유 + '브랜드 | 상품 이름'
+  function wishText(wish) {
+    const box = el('div', 'wish-text');
+    box.appendChild(el('p', 'wish-reason', wish.reason));
+    box.appendChild(el('p', 'wish-meta', wish.brand + ' | ' + wish.name));
+    return box;
+  }
+
   // B의 위시는 B일 때만 그립니다(A는 사진을 받지 않습니다).
+  // 첫 번째 위시는 첫 화면의 대표 위시로, 나머지는 특징 카드 아래 2열로 보여 줍니다.
   function renderB() {
     const creator = creators.filter(function (c) { return c.id === assignment.shownCreator; })[0];
     if (!creator) return;
     document.getElementById('b-title').textContent = creator.title;
+    document.getElementById('b-subtitle').textContent = creator.subtitle;
+    document.getElementById('b-grid-title').textContent = creator.moreTitle;
+
+    const featured = creator.wishes[0];
+    const featuredBox = document.getElementById('b-featured');
+    featuredBox.appendChild(wishImage(featured, 0));
+    featuredBox.appendChild(wishText(featured));
+
     const list = document.getElementById('b-wishes');
-    creator.wishes.forEach(function (wish, i) {
+    creator.wishes.slice(1).forEach(function (wish, i) {
       const item = el('li', 'wish');
-      item.appendChild(wishImage(wish, i));
-      item.appendChild(el('p', 'wish-reason', wish.reason));
-      item.appendChild(el('p', 'wish-meta', wish.name + ' · ' + formatPrice(wish.price)));
+      item.appendChild(wishImage(wish, i + 1));
+      item.appendChild(wishText(wish));
       list.appendChild(item);
+    });
+
+    document.getElementById('see-all').addEventListener('click', function () {
+      document.getElementById('b-wishes').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 
@@ -366,7 +383,7 @@
   try {
     applyCopy();
     if (state.variant === 'B') renderB();
-    else renderA();
+    renderFeatures();
     renderReasons();
     setupEmailForm();
 

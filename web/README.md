@@ -31,11 +31,11 @@
 | 파일 | 하는 일 |
 | --- | --- |
 | `public/index.html` | 두 화면(처음 화면, 버튼 누른 뒤 화면)의 틀. `<head>`의 스크립트가 화면을 그리기 전에 배정해 `<html data-variant>`에 적습니다 |
-| `public/app.js` | 문구와 위시 그리기, 화면 전환(`history.pushState`), 이벤트 보내기, PostHog 불러오기 |
-| `public/styles.css` | 화면 모양. 배정된 구간만 보이게 합니다(`.only-a`, `.only-b`) |
+| `public/app.js` | 문구와 위시 그리기(B는 첫 위시를 첫 화면의 대표 위시로, 나머지를 특징 카드 아래 2열로), 화면 전환(`history.pushState`), 이벤트 보내기, PostHog 불러오기 |
+| `public/styles.css` | 화면 모양. 배정된 구간만 보이게 합니다(`.only-a`, `.only-b`). 특징 카드는 A, B 공통입니다. 위시 사진은 세로 3:4 칸에 위쪽 기준으로 자릅니다(캡처 화면의 위쪽) |
 | `public/config.js` | 공개 값 |
-| `public/content/copy.js` | 화면 문구(`common`, `a`, `after`). 이유 선택지 번호가 이벤트 `reason` 값입니다 |
-| `public/content/creators.js` | 크리에이터 번호, 제목, 위시 10개(사진, 이유, 상품 이름, 가격). 커밋하지 않습니다 |
+| `public/content/copy.js` | 화면 문구(`common`, `a`(특징 카드, A와 B 공통), `b`, `after`). 이유 선택지 번호가 이벤트 `reason` 값입니다 |
+| `public/content/creators.js` | 크리에이터 번호, 제목, 소개(`subtitle`), 나머지 위시 제목(`moreTitle`), 위시 8개(사진, 이유, 브랜드, 상품 이름). 위시 아래에는 '브랜드 \| 상품 이름'으로 보이고 가격은 보여 주지 않습니다. 커밋하지 않습니다 |
 | `public/content/creators.example.js` | 위와 같은 모양의 가짜 데이터 |
 | `public/vendor/posthog-1.457.11.js` | posthog-js 1.457.11의 `dist/array.no-external.js`에서 마지막 줄(소스맵 주석)만 뺀 파일 |
 | `public/_headers` | `X-Robots-Tag: noindex` |
@@ -81,7 +81,7 @@ node web/tasteletter/scripts/check-content.mjs --example   # creators.example.js
 node web/tasteletter/scripts/check-content.mjs --deploy    # creators.js + config.js 공개 값(deploy.sh가 씀)
 ```
 
-크리에이터가 하나 이상, 크리에이터 번호 중복 없음, 크리에이터마다 위시 10개, 빈 칸 없음, 가격이 원 단위 정수, 사진 파일이 public 안에 있고 100KB 이하, 사진 정보 없음, 이유 번호 중복 없음, 출시 알림 문구 빈 칸 없음을 봅니다. `--deploy`는 `config.js`의 값이 모두 있고 App Store 링크에 `ct=tasteletter_2612`가 있는지, `emailFormUrl`이 스티비 form action 모양인지도 봅니다.
+크리에이터가 하나 이상, 크리에이터 번호 중복 없음, 크리에이터마다 위시 8개, 빈 칸 없음(제목, 소개, 나머지 위시 제목, 이유, 브랜드, 상품 이름), 사진 파일이 public 안에 있고 100KB 이하, 사진 정보 없음, 이유 번호 중복 없음, 출시 알림 문구 빈 칸 없음을 봅니다. `--deploy`는 `config.js`의 값이 모두 있고 App Store 링크에 `ct=tasteletter_2612`가 있는지, `emailFormUrl`이 스티비 form action 모양인지도 봅니다.
 
 ### 배포 (사람)
 
