@@ -8,7 +8,7 @@
   const creators = Array.isArray(window.TL_CREATORS) ? window.TL_CREATORS : [];
   // 배정 스크립트가 아예 돌지 못했어도 빈 화면이 되지 않게 저장하지 않는 A로 엽니다.
   const assignment = window.tasteletterAssignment || {
-    state: { variant: 'A', creator: null, ctaSent: false, reason: null },
+    state: { variant: 'A', creator: null, ctaSent: false, reason: null, notified: false },
     shownCreator: null,
     save() {},
   };
@@ -204,7 +204,7 @@
 
   // ---------- 출시 알림 ----------
   // 제출할 때만 스티비로 이메일 주소와 광고성 정보 수신 동의를 보냅니다. 쿠키와 이전 주소(Referer)를 붙이지 않아
-  // 방문자 번호, 배정, 광고 매개변수는 가지 않습니다. 제출 여부는 저장하지 않고 PostHog 이벤트도 남기지 않습니다.
+  // 방문자 번호, 배정, 광고 매개변수는 가지 않습니다. 등록을 마쳤는지만 우리 키에 저장하고(이메일 주소는 저장하지 않음) PostHog 이벤트는 남기지 않습니다.
   // 보내는 값과 응답 읽기는 스티비 "코드로 설치하기"의 스크립트(stb_subscribe_form.js)와 같습니다.
   const EMAIL_TIMEOUT_MS = 10000;
   const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -243,14 +243,21 @@
     sendEmail(email);
   }
 
-  // 등록이 끝나면(이미 등록한 주소 포함) 시트를 닫고 하단 버튼을 완료 상태로 바꿉니다.
-  // 제출 여부는 저장하지 않으므로 다시 방문하면 버튼이 처음 상태로 돌아옵니다.
-  function finishEmail() {
+  // 하단 버튼을 완료 상태('신청이 완료되었어요', 누를 수 없음)로 바꾸고 앱 링크를 진하게 합니다.
+  function showNotified() {
     const button = document.getElementById('notify-open');
     button.textContent = emailCopy('done');
     button.disabled = true;
     button.classList.add('is-done');
-    afterScreen.classList.add('is-notified');
+    document.getElementById('screen-after').classList.add('is-notified');
+  }
+
+  // 등록이 끝나면(이미 등록한 주소 포함) 등록 표시를 저장하고 시트를 닫습니다.
+  // 다시 방문해도 저장된 표시로 버튼이 완료 상태로 열립니다(저장이 막힌 브라우저는 이번에 보는 동안만).
+  function finishEmail() {
+    state.notified = true;
+    assignment.save();
+    showNotified();
     closeSheet();
   }
 
@@ -296,6 +303,7 @@
       document.getElementById('notify-open').hidden = true;
       return;
     }
+    if (state.notified === true) showNotified();
     document.getElementById('email-form').addEventListener('submit', onEmailSubmit);
     document.getElementById('notify-open').addEventListener('click', openSheet);
     sheet.querySelectorAll('[data-sheet-close]').forEach(function (node) {
