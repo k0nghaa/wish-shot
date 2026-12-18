@@ -144,6 +144,16 @@ function AuthGate() {
           <Stack.Screen name="category/[id]" />
           <Stack.Screen name="tag/[name]" />
           <Stack.Screen name="settings" />
+          {/* 설정 > 개인정보 보호와 그 '자세히 알아보기' 하프시트(formSheet — 정보(i) 시트와 같은 방식) */}
+          <Stack.Screen name="privacy/index" />
+          <Stack.Screen
+            name="privacy/[section]"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.5, 1],
+              sheetGrabberVisible: true,
+            }}
+          />
           <Stack.Screen name="dev/email-login" />
           {/* 등록·편집 = 모달 시트(아래서 위로). 취소/저장 헤더 관습과 맞춤. */}
           <Stack.Screen name="register" options={{ presentation: 'modal' }} />
