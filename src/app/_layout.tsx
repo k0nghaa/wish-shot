@@ -10,6 +10,7 @@ import { OnboardingTargetProvider } from '@/components/Onboarding/onboardingTarg
 import { ShareIntentHandler } from '@/components/ShareIntentHandler';
 import { SnackbarHost } from '@/components/SnackbarHost';
 import { UpdatingOverlay } from '@/components/UpdatingOverlay';
+import { colors } from '@/constants/theme';
 import { useUpdateOnForeground } from '@/hooks/useUpdateOnForeground';
 import { identifyUser, initAnalytics, installJsErrorCapture } from '@/lib/analytics';
 import { applyUpdateOnLaunch, prefetchUpdate } from '@/lib/appUpdate';
@@ -152,6 +153,8 @@ function AuthGate() {
               presentation: 'formSheet',
               sheetAllowedDetents: [0.5, 1],
               sheetGrabberVisible: true,
+              // 시트 화면은 감싸는 View 없이 [✕ 줄, ScrollView]만 그린다 — 배경색은 여기서.
+              contentStyle: { backgroundColor: colors.bg },
             }}
           />
           <Stack.Screen name="dev/email-login" />
