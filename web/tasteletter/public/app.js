@@ -243,9 +243,15 @@
     sendEmail(email);
   }
 
-  function finishEmail(key) {
-    document.getElementById('email-form').hidden = true;
-    showEmailMessage(key, 'done');
+  // 등록이 끝나면(이미 등록한 주소 포함) 시트를 닫고 하단 버튼을 완료 상태로 바꿉니다.
+  // 제출 여부는 저장하지 않으므로 다시 방문하면 버튼이 처음 상태로 돌아옵니다.
+  function finishEmail() {
+    const button = document.getElementById('notify-open');
+    button.textContent = emailCopy('done');
+    button.disabled = true;
+    button.classList.add('is-done');
+    afterScreen.classList.add('is-notified');
+    closeSheet();
   }
 
   function sendEmail(email) {
@@ -270,8 +276,8 @@
       })
       .then(function (text) {
         // 실패하면 응답 첫 줄에 <!--@ERROR_MSG:...--> 가 붙습니다.
-        if (text.indexOf('@ERROR_MSG') === -1) finishEmail('done');
-        else if (text.indexOf('이미 구독 중인 이메일') !== -1) finishEmail('already');
+        if (text.indexOf('@ERROR_MSG') === -1) finishEmail();
+        else if (text.indexOf('이미 구독 중인 이메일') !== -1) finishEmail();
         else throw new Error('rejected');
       })
       .catch(function () {

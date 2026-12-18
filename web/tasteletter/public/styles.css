@@ -284,4 +284,6 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .sheet-dim, .sheet-panel { transition: none; }
 }
-.email-message.is-done { margin-top: 0; padding: 16px; border-radius: 12px; background: var(--color-surface); font-weight: 600; }
+/* 등록 후: 하단 버튼은 회색 완료 상태, 앱 링크는 진하게 */
+.cta-bar .button-primary.is-done { opacity: 1; background: var(--color-text-faint); }
+#screen-after.is-notified .app-link { color: var(--color-text); }
