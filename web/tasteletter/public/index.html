@@ -161,9 +161,24 @@
       <p id="reason-thanks" class="note" data-copy="after.reasonThanks" hidden></p>
     </section>
 
-    <section id="email-block" class="block" aria-labelledby="email-title">
-      <h2 id="email-title" class="section-title" data-copy="after.emailTitle"></h2>
-      <!-- 출시 알림 폼. 제출할 때만 스티비로 보냅니다(app.js). 스티비의 스크립트와 CSS는 불러오지 않습니다. -->
+    <footer class="page-footer after-footer">
+      <a class="privacy-link" data-copy="common.privacyLink" data-href="privacyUrl" target="_blank" rel="noopener"></a>
+    </footer>
+
+    <!-- 하단 고정: 출시 알림 시트 열기 + 앱 링크 -->
+    <div class="cta-bar">
+      <button id="notify-open" type="button" class="button-primary" data-copy="after.notifyCta" aria-haspopup="dialog" aria-controls="notify-sheet"></button>
+      <a id="app-link" class="app-link" data-copy="after.appLink" data-href="appStoreUrl"></a>
+    </div>
+  </main>
+
+  <!-- 출시 알림 시트. 제출할 때만 스티비로 보냅니다(app.js). 스티비의 스크립트와 CSS는 불러오지 않습니다. -->
+  <div id="notify-sheet" class="sheet" hidden>
+    <div class="sheet-dim" data-sheet-close></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="email-title" tabindex="-1">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <h2 id="email-title" class="sheet-title" data-copy="after.emailTitle"></h2>
+      <p class="sheet-body" data-copy="after.emailNotice"></p>
       <form id="email-form" class="email-form" novalidate>
         <label for="email-input" class="field-label" data-copy="after.email.label"></label>
         <input id="email-input" class="field-input" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required>
@@ -190,18 +205,8 @@
         <button id="email-submit" type="submit" class="button-primary" data-copy="after.email.submit"></button>
       </form>
       <p id="email-message" class="email-message" role="status" aria-live="polite" hidden></p>
-      <p class="note" data-copy="after.emailNotice"></p>
-    </section>
-
-    <section class="block">
-      <p class="body" data-copy="after.appLinkLead"></p>
-      <a id="app-link" class="button-secondary" data-copy="after.appLink" data-href="appStoreUrl"></a>
-    </section>
-
-    <footer class="page-footer">
-      <a class="privacy-link" data-copy="common.privacyLink" data-href="privacyUrl" target="_blank" rel="noopener"></a>
-    </footer>
-  </main>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>

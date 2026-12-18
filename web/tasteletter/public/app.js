@@ -285,12 +285,73 @@
   }
 
   function setupEmailForm() {
-    // 전송 주소가 없으면 폼을 보여 주지 않습니다(배포 검사가 막습니다).
+    // 전송 주소가 없으면 시트를 여는 버튼을 보여 주지 않습니다(배포 검사가 막습니다).
     if (!config.emailFormUrl) {
-      document.getElementById('email-block').hidden = true;
+      document.getElementById('notify-open').hidden = true;
       return;
     }
     document.getElementById('email-form').addEventListener('submit', onEmailSubmit);
+    document.getElementById('notify-open').addEventListener('click', openSheet);
+    sheet.querySelectorAll('[data-sheet-close]').forEach(function (node) {
+      node.addEventListener('click', closeSheet);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && sheetShown) closeSheet();
+    });
+  }
+
+  // ---------- 출시 알림 시트 ----------
+  // 열 때 기록을 하나 쌓아서, 앱 안 브라우저의 뒤로 가기(화살표, 스와이프)로 시트만 닫히게 합니다.
+  // 화면에서 닫으면(어두운 배경, Esc, 제출 완료) 그 기록을 되돌려 뒤로 가기 한 번이 시트에 쓰이지 않게 합니다.
+  const sheet = document.getElementById('notify-sheet');
+  const sheetPanel = sheet.querySelector('.sheet-panel');
+  const SHEET_MS = 250;
+  let sheetShown = false;
+  let sheetTimer = null;
+  let sheetOpener = null;
+
+  // 키보드가 올라오면 시트를 키보드 위로 올립니다(iOS는 고정 요소가 키보드에 가려집니다).
+  function syncKeyboard() {
+    const vv = window.visualViewport;
+    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    sheet.style.setProperty('--kb', kb + 'px');
+  }
+
+  function setSheet(open) {
+    if (open === sheetShown) return;
+    sheetShown = open;
+    clearTimeout(sheetTimer);
+    document.documentElement.classList.toggle('sheet-open', open);
+    const vv = window.visualViewport;
+    if (open) {
+      sheetOpener = document.activeElement;
+      sheet.hidden = false;
+      syncKeyboard();
+      if (vv) vv.addEventListener('resize', syncKeyboard);
+      // 다음 프레임에 열어야 아래에서 올라오는 움직임이 보입니다.
+      window.requestAnimationFrame(function () {
+        sheet.classList.add('is-open');
+        // 입력 칸이 아니라 시트에 초점을 둡니다(바로 키보드가 올라오지 않게).
+        sheetPanel.focus({ preventScroll: true });
+      });
+    } else {
+      sheet.classList.remove('is-open');
+      if (vv) vv.removeEventListener('resize', syncKeyboard);
+      if (document.activeElement && sheet.contains(document.activeElement)) document.activeElement.blur();
+      sheetTimer = setTimeout(function () { sheet.hidden = true; }, SHEET_MS);
+      if (sheetOpener && typeof sheetOpener.focus === 'function') sheetOpener.focus({ preventScroll: true });
+    }
+  }
+
+  function openSheet() {
+    history.pushState({ tlScreen: 'after', tlSheet: true }, '');
+    setSheet(true);
+  }
+
+  function closeSheet() {
+    if (!sheetShown) return;
+    if (history.state && history.state.tlSheet) history.back(); // popstate가 시트를 닫습니다
+    else setSheet(false);
   }
 
   // ---------- 화면 전환 ----------
@@ -298,9 +359,12 @@
   const afterScreen = document.getElementById('screen-after');
 
   let mainScrollY = 0;
+  let currentScreen = null;
 
-  // 처음 화면으로 돌아오면 보던 위치로 돌아갑니다.
+  // 처음 화면으로 돌아오면 보던 위치로 돌아갑니다. 같은 화면 안의 기록 이동(시트 열고 닫기)은 위치를 바꾸지 않습니다.
   function show(screen) {
+    if (screen === currentScreen) return;
+    currentScreen = screen;
     const after = screen === 'after';
     if (after && !mainScreen.hidden) mainScrollY = window.scrollY;
     mainScreen.hidden = after;
@@ -325,6 +389,7 @@
 
   window.addEventListener('popstate', function (event) {
     const screen = event.state && event.state.tlScreen === 'after' ? 'after' : 'main';
+    setSheet(screen === 'after' && event.state.tlSheet === true);
     show(screen);
   });
 

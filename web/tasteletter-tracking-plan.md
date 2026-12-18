@@ -40,7 +40,7 @@
 | `tasteletter_wishes_viewed`   | B 페이지가 화면에 보인 시간이 2초가 될 때. 다른 앱으로 넘어간 시간은 빼고, 2초 전에 버튼을 누르면 보내지 않습니다. A는 보내지 않습니다 | `variant`, `creator`            |
 | `tasteletter_cta_tapped`      | '비슷한 취향의 위시 받아보기'를 처음 누를 때. 다시 눌러도 보내지 않습니다                      | `variant`, `creator`            |
 | `tasteletter_reason_selected` | 누른 이유를 고를 때. 한 번 고르면 바꿀 수 없고, 다시 방문해도 보내지 않습니다                 | `variant`, `creator`, `reason`  |
-| `tasteletter_app_opened`      | '위시샷 앱 보기'를 누를 때                                                 | `variant`, `creator`            |
+| `tasteletter_app_opened`      | '위시샷 앱 구경하기'를 누를 때                                                 | `variant`, `creator`            |
 
 
 ---
