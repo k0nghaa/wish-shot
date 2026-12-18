@@ -4,6 +4,7 @@
   --color-surface: #f2f2f7;
   --color-text: #111111;
   --color-text-sub: #6e6e73;
+  --color-text-faint: #8e8e93;
   --color-line: #e5e5ea;
   --color-primary: #000000;
   --color-on-primary: #ffffff;
@@ -57,17 +58,23 @@ body {
 }
 
 /* 문구 안의 줄바꿈(\n)을 그대로 보여 줍니다. */
-.brand, .eyebrow, .headline, .body, .section-title, .step-title, .step-body,
+.brand, .headline, .body, .section-title, .step-title, .step-body,
 .wish-reason, .wish-meta, .note, .reason, .button-primary, .button-secondary,
 .consent-text, .consent-detail p, .email-message {
   white-space: pre-line;
 }
 
 .intro { margin-bottom: 32px; }
-.brand { margin: 0 0 16px; font-weight: 700; }
-.eyebrow { margin: 0 0 8px; color: var(--color-text-sub); font-size: 14px; }
 .headline { margin: 0 0 12px; font-size: 26px; line-height: 1.35; font-weight: 700; }
 .body { margin: 0; color: var(--color-text-sub); }
+
+/* 처음 화면 위쪽(A, B 공통): 제목 / 'WishShot 취향편지' / 강조가 섞인 설명 */
+.intro-main { margin-bottom: 24px; }
+.intro-main .headline { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+.brand { margin: 0 0 12px; color: var(--color-text-sub); font-size: 20px; line-height: 1.35; font-weight: 700; letter-spacing: -0.02em; }
+.brand .em { color: var(--color-text); }
+.intro-body { color: var(--color-text-faint); font-size: 14px; line-height: 1.4; }
+.intro-body .em { font-weight: 700; }
 
 .section-title { margin: 0 0 16px; font-size: 18px; font-weight: 700; }
 
