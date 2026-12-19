@@ -30,7 +30,8 @@ window.TL_COPY = {
   },
   // B의 위시 구간(제목, 소개, 나머지 위시 제목, 위시는 creators.js)
   b: {
-    seeAll: '다른 위시 보기 ↓',
+    // 아래 화살표는 styles.css(.see-all::after)가 그리고 움직입니다.
+    seeAll: '다른 위시 보기',
   },
   // 버튼을 누른 뒤 화면
   after: {
