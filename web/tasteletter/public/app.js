@@ -17,6 +17,8 @@
 
   const POSTHOG_SRC = 'vendor/posthog-1.457.11.js';
   const WISHES_VIEWED_MS = 2000;
+  // 나머지 위시 첫 줄이 이만큼 보이면 tasteletter_wish_grid_viewed를 보냅니다(트래킹 플랜 11절, 임의로 정한 값).
+  const WISH_GRID_VIEWED_RATIO = 0.9;
   const EAGER_IMAGES = 4;
 
   // ---------- 이벤트 ----------
@@ -165,9 +167,30 @@
 
     const seeAll = document.getElementById('see-all');
     seeAll.addEventListener('click', function () {
+      seeAllTapped = true;
       document.getElementById('b-wishes').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     nudgeWhenVisible(seeAll);
+    // 첫 줄의 위시 2개는 같은 줄이라 첫 번째만 봅니다.
+    if (list.firstElementChild) observeWishGrid(list.firstElementChild);
+  }
+
+  // tasteletter_wish_grid_viewed: 나머지 위시 첫 줄이 90% 이상 보일 때, 페이지를 열 때마다 한 번.
+  // via는 이번에 페이지를 연 뒤 '다른 위시 보기'를 누른 적이 있으면 button, 아니면 scroll입니다.
+  let seeAllTapped = false;
+
+  function observeWishGrid(firstRow) {
+    if (!('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(function (entries) {
+      const seen = entries.some(function (e) {
+        return e.isIntersecting && e.intersectionRatio >= WISH_GRID_VIEWED_RATIO;
+      });
+      // 다른 앱으로 넘어간 동안 생긴 보임은 세지 않습니다.
+      if (!seen || document.visibilityState !== 'visible') return;
+      observer.disconnect();
+      track('tasteletter_wish_grid_viewed', { via: seeAllTapped ? 'button' : 'scroll' });
+    }, { threshold: WISH_GRID_VIEWED_RATIO });
+    observer.observe(firstRow);
   }
 
   // 스크롤 유도: 버튼이 화면에 거의 다 보이면 한 번만 움직입니다(styles.css .is-nudging).
