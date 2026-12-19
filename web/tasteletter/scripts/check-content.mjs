@@ -18,7 +18,7 @@ const CAMPAIGN = 'ct=tasteletter_2612';
 const EMAIL_FORM_URL = /^https:\/\/stibee\.com\/api\/v1\.0\/lists\/[^/?#]+\/public\/subscribers$/;
 const EMAIL_COPY_KEYS = [
   'label', 'privacyLabel', 'privacyDetail', 'adLabel', 'adDetail', 'detailToggle', 'submit',
-  'done', 'already', 'errorEmpty', 'errorFormat', 'errorPrivacy', 'errorAd', 'errorSend',
+  'done', 'errorEmpty', 'errorFormat', 'errorPrivacy', 'errorAd', 'errorSend',
 ];
 
 const args = new Set(process.argv.slice(2));

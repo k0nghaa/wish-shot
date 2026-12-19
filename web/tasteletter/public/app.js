@@ -8,7 +8,7 @@
   const creators = Array.isArray(window.TL_CREATORS) ? window.TL_CREATORS : [];
   // 배정 스크립트가 아예 돌지 못했어도 빈 화면이 되지 않게 저장하지 않는 A로 엽니다.
   const assignment = window.tasteletterAssignment || {
-    state: { variant: 'A', creator: null, ctaSent: false, reason: null },
+    state: { variant: 'A', creator: null, ctaSent: false, reason: null, notified: false },
     shownCreator: null,
     save() {},
   };
@@ -204,7 +204,7 @@
 
   // ---------- 출시 알림 ----------
   // 제출할 때만 스티비로 이메일 주소와 광고성 정보 수신 동의를 보냅니다. 쿠키와 이전 주소(Referer)를 붙이지 않아
-  // 방문자 번호, 배정, 광고 매개변수는 가지 않습니다. 제출 여부는 저장하지 않고 PostHog 이벤트도 남기지 않습니다.
+  // 방문자 번호, 배정, 광고 매개변수는 가지 않습니다. 등록을 마쳤는지만 우리 키에 저장하고(이메일 주소는 저장하지 않음) PostHog 이벤트는 남기지 않습니다.
   // 보내는 값과 응답 읽기는 스티비 "코드로 설치하기"의 스크립트(stb_subscribe_form.js)와 같습니다.
   const EMAIL_TIMEOUT_MS = 10000;
   const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -243,9 +243,22 @@
     sendEmail(email);
   }
 
-  function finishEmail(key) {
-    document.getElementById('email-form').hidden = true;
-    showEmailMessage(key, 'done');
+  // 하단 버튼을 완료 상태('신청이 완료되었어요', 누를 수 없음)로 바꾸고 앱 링크를 진하게 합니다.
+  function showNotified() {
+    const button = document.getElementById('notify-open');
+    button.textContent = emailCopy('done');
+    button.disabled = true;
+    button.classList.add('is-done');
+    document.getElementById('screen-after').classList.add('is-notified');
+  }
+
+  // 등록이 끝나면(이미 등록한 주소 포함) 등록 표시를 저장하고 시트를 닫습니다.
+  // 다시 방문해도 저장된 표시로 버튼이 완료 상태로 열립니다(저장이 막힌 브라우저는 이번에 보는 동안만).
+  function finishEmail() {
+    state.notified = true;
+    assignment.save();
+    showNotified();
+    closeSheet();
   }
 
   function sendEmail(email) {
@@ -270,8 +283,8 @@
       })
       .then(function (text) {
         // 실패하면 응답 첫 줄에 <!--@ERROR_MSG:...--> 가 붙습니다.
-        if (text.indexOf('@ERROR_MSG') === -1) finishEmail('done');
-        else if (text.indexOf('이미 구독 중인 이메일') !== -1) finishEmail('already');
+        if (text.indexOf('@ERROR_MSG') === -1) finishEmail();
+        else if (text.indexOf('이미 구독 중인 이메일') !== -1) finishEmail();
         else throw new Error('rejected');
       })
       .catch(function () {
@@ -285,12 +298,74 @@
   }
 
   function setupEmailForm() {
-    // 전송 주소가 없으면 폼을 보여 주지 않습니다(배포 검사가 막습니다).
+    // 전송 주소가 없으면 시트를 여는 버튼을 보여 주지 않습니다(배포 검사가 막습니다).
     if (!config.emailFormUrl) {
-      document.getElementById('email-block').hidden = true;
+      document.getElementById('notify-open').hidden = true;
       return;
     }
+    if (state.notified === true) showNotified();
     document.getElementById('email-form').addEventListener('submit', onEmailSubmit);
+    document.getElementById('notify-open').addEventListener('click', openSheet);
+    sheet.querySelectorAll('[data-sheet-close]').forEach(function (node) {
+      node.addEventListener('click', closeSheet);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && sheetShown) closeSheet();
+    });
+  }
+
+  // ---------- 출시 알림 시트 ----------
+  // 열 때 기록을 하나 쌓아서, 앱 안 브라우저의 뒤로 가기(화살표, 스와이프)로 시트만 닫히게 합니다.
+  // 화면에서 닫으면(어두운 배경, Esc, 제출 완료) 그 기록을 되돌려 뒤로 가기 한 번이 시트에 쓰이지 않게 합니다.
+  const sheet = document.getElementById('notify-sheet');
+  const sheetPanel = sheet.querySelector('.sheet-panel');
+  const SHEET_MS = 250;
+  let sheetShown = false;
+  let sheetTimer = null;
+  let sheetOpener = null;
+
+  // 키보드가 올라오면 시트를 키보드 위로 올립니다(iOS는 고정 요소가 키보드에 가려집니다).
+  function syncKeyboard() {
+    const vv = window.visualViewport;
+    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    sheet.style.setProperty('--kb', kb + 'px');
+  }
+
+  function setSheet(open) {
+    if (open === sheetShown) return;
+    sheetShown = open;
+    clearTimeout(sheetTimer);
+    document.documentElement.classList.toggle('sheet-open', open);
+    const vv = window.visualViewport;
+    if (open) {
+      sheetOpener = document.activeElement;
+      sheet.hidden = false;
+      syncKeyboard();
+      if (vv) vv.addEventListener('resize', syncKeyboard);
+      // 다음 프레임에 열어야 아래에서 올라오는 움직임이 보입니다.
+      window.requestAnimationFrame(function () {
+        sheet.classList.add('is-open');
+        // 입력 칸이 아니라 시트에 초점을 둡니다(바로 키보드가 올라오지 않게).
+        sheetPanel.focus({ preventScroll: true });
+      });
+    } else {
+      sheet.classList.remove('is-open');
+      if (vv) vv.removeEventListener('resize', syncKeyboard);
+      if (document.activeElement && sheet.contains(document.activeElement)) document.activeElement.blur();
+      sheetTimer = setTimeout(function () { sheet.hidden = true; }, SHEET_MS);
+      if (sheetOpener && typeof sheetOpener.focus === 'function') sheetOpener.focus({ preventScroll: true });
+    }
+  }
+
+  function openSheet() {
+    history.pushState({ tlScreen: 'after', tlSheet: true }, '');
+    setSheet(true);
+  }
+
+  function closeSheet() {
+    if (!sheetShown) return;
+    if (history.state && history.state.tlSheet) history.back(); // popstate가 시트를 닫습니다
+    else setSheet(false);
   }
 
   // ---------- 화면 전환 ----------
@@ -298,9 +373,12 @@
   const afterScreen = document.getElementById('screen-after');
 
   let mainScrollY = 0;
+  let currentScreen = null;
 
-  // 처음 화면으로 돌아오면 보던 위치로 돌아갑니다.
+  // 처음 화면으로 돌아오면 보던 위치로 돌아갑니다. 같은 화면 안의 기록 이동(시트 열고 닫기)은 위치를 바꾸지 않습니다.
   function show(screen) {
+    if (screen === currentScreen) return;
+    currentScreen = screen;
     const after = screen === 'after';
     if (after && !mainScreen.hidden) mainScrollY = window.scrollY;
     mainScreen.hidden = after;
@@ -325,6 +403,7 @@
 
   window.addEventListener('popstate', function (event) {
     const screen = event.state && event.state.tlScreen === 'after' ? 'after' : 'main';
+    setSheet(screen === 'after' && event.state.tlSheet === true);
     show(screen);
   });
 

@@ -20,7 +20,7 @@
       const STORE_KEY = 'wishshot.tasteletter_2612';
       const PREVIEW_SOURCES = ['friends', 'test'];
       // 저장하지 않는 A. 콘텐츠가 없거나 배정 중 예상 못 한 오류가 나도 페이지는 열리게 합니다.
-      const fallback = () => ({ variant: 'A', creator: null, ctaSent: false, reason: null });
+      const fallback = () => ({ variant: 'A', creator: null, ctaSent: false, reason: null, notified: false });
 
       let state = fallback();
       let persist = false;
@@ -34,6 +34,8 @@
             creator: state.creator,
             ctaSent: state.ctaSent === true,
             reason: Number.isInteger(state.reason) ? state.reason : null,
+            // 출시 알림 등록을 마쳤는지(이메일 주소는 저장하지 않습니다)
+            notified: state.notified === true,
           }));
         } catch (e) {
           // 저장이 막힌 브라우저: 이번에 보는 동안만 메모리의 배정을 씁니다.
@@ -75,7 +77,7 @@
         const override = previewOverride();
         if (override) {
           // 미리보기 고정은 저장하지 않고, 저장된 배정과 보냄 표시도 건드리지 않습니다.
-          state = { variant: override.variant, creator: override.creator, ctaSent: false, reason: null };
+          state = { variant: override.variant, creator: override.creator, ctaSent: false, reason: null, notified: false };
         } else if (ids.length > 0) {
           // 콘텐츠가 없으면 B를 보여 줄 수 없어 저장하지 않는 A로 엽니다(검사 스크립트가 배포를 막습니다).
           const saved = readStore();
@@ -83,7 +85,7 @@
             state = saved;
           } else {
             const variant = Math.random() < 0.5 ? 'A' : 'B';
-            state = { variant, creator: variant === 'B' ? pickCreator() : null, ctaSent: false, reason: null };
+            state = { variant, creator: variant === 'B' ? pickCreator() : null, ctaSent: false, reason: null, notified: false };
           }
           persist = true;
         }
@@ -145,20 +147,40 @@
   </main>
 
   <main id="screen-after" class="screen" hidden>
-    <header class="intro">
-      <h1 class="headline" data-copy="after.title"></h1>
-      <p class="body" data-copy="after.body"></p>
+    <header class="after-hero">
+      <!-- 꾸밈 그림(편지 봉투) -->
+      <svg class="after-icon" width="136" height="96" viewBox="0 0 136 96" fill="none" aria-hidden="true" focusable="false">
+        <path d="M22 12H114C119.523 12 124 16.4772 124 22V74C124 79.5228 119.523 84 114 84H22C16.4772 84 12 79.5228 12 74V22C12 16.4772 16.4772 12 22 12Z" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M15 15L68 49L121 15" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <h1 class="after-title" data-copy="after.title"></h1>
+      <p class="after-body" data-copy="after.body"></p>
     </header>
 
     <section class="block" aria-labelledby="reason-question">
-      <h2 id="reason-question" class="section-title" data-copy="after.reasonQuestion"></h2>
+      <h2 id="reason-question" class="reason-question" data-copy="after.reasonQuestion"></h2>
       <div id="reasons" class="reasons" role="group" aria-labelledby="reason-question"></div>
       <p id="reason-thanks" class="note" data-copy="after.reasonThanks" hidden></p>
     </section>
 
-    <section id="email-block" class="block" aria-labelledby="email-title">
-      <h2 id="email-title" class="section-title" data-copy="after.emailTitle"></h2>
-      <!-- 출시 알림 폼. 제출할 때만 스티비로 보냅니다(app.js). 스티비의 스크립트와 CSS는 불러오지 않습니다. -->
+    <footer class="page-footer after-footer">
+      <a class="privacy-link" data-copy="common.privacyLink" data-href="privacyUrl" target="_blank" rel="noopener"></a>
+    </footer>
+
+    <!-- 하단 고정: 출시 알림 시트 열기 + 앱 링크 -->
+    <div class="cta-bar">
+      <button id="notify-open" type="button" class="button-primary" data-copy="after.notifyCta" aria-haspopup="dialog" aria-controls="notify-sheet"></button>
+      <a id="app-link" class="app-link" data-copy="after.appLink" data-href="appStoreUrl"></a>
+    </div>
+  </main>
+
+  <!-- 출시 알림 시트. 제출할 때만 스티비로 보냅니다(app.js). 스티비의 스크립트와 CSS는 불러오지 않습니다. -->
+  <div id="notify-sheet" class="sheet" hidden>
+    <div class="sheet-dim" data-sheet-close></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="email-title" tabindex="-1">
+      <div class="sheet-grabber" aria-hidden="true"></div>
+      <h2 id="email-title" class="sheet-title" data-copy="after.emailTitle"></h2>
+      <p class="sheet-body" data-copy="after.emailNotice"></p>
       <form id="email-form" class="email-form" novalidate>
         <label for="email-input" class="field-label" data-copy="after.email.label"></label>
         <input id="email-input" class="field-input" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required>
@@ -185,18 +207,8 @@
         <button id="email-submit" type="submit" class="button-primary" data-copy="after.email.submit"></button>
       </form>
       <p id="email-message" class="email-message" role="status" aria-live="polite" hidden></p>
-      <p class="note" data-copy="after.emailNotice"></p>
-    </section>
-
-    <section class="block">
-      <p class="body" data-copy="after.appLinkLead"></p>
-      <a id="app-link" class="button-secondary" data-copy="after.appLink" data-href="appStoreUrl"></a>
-    </section>
-
-    <footer class="page-footer">
-      <a class="privacy-link" data-copy="common.privacyLink" data-href="privacyUrl" target="_blank" rel="noopener"></a>
-    </footer>
-  </main>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
