@@ -163,9 +163,27 @@
       list.appendChild(item);
     });
 
-    document.getElementById('see-all').addEventListener('click', function () {
+    const seeAll = document.getElementById('see-all');
+    seeAll.addEventListener('click', function () {
       document.getElementById('b-wishes').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+    nudgeWhenVisible(seeAll);
+  }
+
+  // 스크롤 유도: 버튼이 화면에 거의 다 보이면 한 번만 움직입니다(styles.css .is-nudging).
+  // 움직임 줄이기를 켠 기기에서는 CSS가 애니메이션을 끕니다.
+  function nudgeWhenVisible(button) {
+    const nudge = function () { button.classList.add('is-nudging'); };
+    if (!('IntersectionObserver' in window)) {
+      nudge();
+      return;
+    }
+    const observer = new IntersectionObserver(function (entries) {
+      if (!entries.some(function (e) { return e.isIntersecting; })) return;
+      observer.disconnect();
+      nudge();
+    }, { threshold: 0.8 });
+    observer.observe(button);
   }
 
   // ---------- 이유 선택 ----------

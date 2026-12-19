@@ -102,17 +102,38 @@ body {
 .featured .wish-reason::before { content: "\201C"; }
 .featured .wish-reason::after { content: "\201D"; }
 .see-all {
-  display: block;
-  margin: 4px auto 0;
-  padding: 8px 12px;
-  border: 0;
-  background: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0px auto 0;
+  padding: 10px 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-bg);
   color: var(--color-text);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+.see-all:active { background: var(--color-surface); }
+/* 아래 화살표. 움직이지 않고 버튼과 함께 움직입니다. */
+.see-all::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+/* 스크롤 유도: 버튼이 화면에 들어오면 app.js가 is-nudging을 붙여 버튼 전체가 아래로 두 번 톡톡 움직이고 멈춥니다.
+   5초 안에 끝나게 둡니다(WCAG 2.2.2). transform만 바꿔 레이아웃을 다시 계산하지 않습니다. */
+.see-all.is-nudging { animation: see-all-nudge 0.8s ease-in-out 2; }
+@keyframes see-all-nudge {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(5px); }
 }
 
 /* B 나머지 위시 */
@@ -283,6 +304,7 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .sheet-body { margin: 0 0 20px; color: var(--color-text-sub); font-size: 14px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   .sheet-dim, .sheet-panel { transition: none; }
+  .see-all.is-nudging { animation: none; }
 }
 /* 등록 후: 하단 버튼은 회색 완료 상태, 앱 링크는 진하게 */
 .cta-bar .button-primary.is-done { opacity: 1; background: var(--color-text-faint); }
