@@ -5,6 +5,9 @@ import type { Candidate, Channel, SearchScope } from './logic.ts';
 
 // 모델: Haiku 5.5. temperature 는 보내지 않는다(Haiku 5.5 는 기본값만 받는다).
 export const MODEL = 'claude-haiku-5-5';
+// 로직 버전: 실행 기록(ops.purchase_link_runs, 0010)에 함께 저장해 개선 전후를 비교한다.
+// 찾기 흐름(index.ts·logic.ts)·몰 사전·프롬프트·모델을 바꿔 결과가 달라질 수 있으면 1 올린다.
+export const LOGIC_VERSION = 1;
 export const ANTHROPIC_VERSION = '2023-06-01';
 
 // 1차(검색): 검색을 건너뛰지 않도록 effort 는 기본값(medium). thinking 은 기본(adaptive)으로 둔다.
