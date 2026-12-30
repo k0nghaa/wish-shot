@@ -30,7 +30,11 @@
 // 규칙:
 //   - 돌려주는 URL 은 검색 결과 블록에서 꺼낸 것뿐(모델이 쓴 URL·OCR 로 읽은 주소는 쓰지 않음).
 //   - 제품명·브랜드·입구 채널만 받는다. 이미지·OCR 원문은 받지 않는다.
-//   - 로그엔 채널 종류·후보 수·채웠는지·검색 횟수·토큰만. 제품명·브랜드·도메인·URL 은 남기지 않는다.
+//   - 함수 로그엔 채널 종류·후보 수·채웠는지·검색 횟수·토큰만. 제품명·브랜드·도메인·URL 은 남기지 않는다.
+//   - 실행 기록: 한도를 통과한 요청마다 결과·도메인(캡처한 판매처·찾은 링크)·단계별 소요 시간·비용을
+//     public.record_purchase_link_run(0010, service_role 전용)으로 1행 남긴다. 응답을 보낸 뒤
+//     저장하고(EdgeRuntime.waitUntil) 실패해도 재시도하지 않는다. 사용자 id·제품명·브랜드·전체 URL 은
+//     넣지 않는다(개발자 호출 여부만 DB 함수가 판정). 개인정보처리방침 1·7절.
 //   - Claude API 키(ANTHROPIC_API_KEY)는 이 함수의 시크릿에만.
 //   - 요청 한도: 입력 검증을 통과한 요청만, Anthropic 을 부르기 전에 센다. 카운터는 DB 함수
 //     public.consume_purchase_link_quota(0007, service_role 전용). 카운터 오류·시간 초과는
@@ -45,6 +49,8 @@ import {
   type Channel,
   type Harvest,
   type Link,
+  type RunInput,
+  buildRunRecord,
   MAX_BRAND_LEN,
   MAX_PRODUCT_NAME_LEN,
   cafe24SearchPage,
@@ -66,6 +72,7 @@ import {
 } from './logic.ts';
 import {
   ANTHROPIC_VERSION,
+  LOGIC_VERSION,
   MAX_USES_OPEN,
   MAX_USES_SCOPED,
   MODEL,
@@ -110,6 +117,9 @@ const SITE_MIN_FETCH_MS = 2_000;
 const SITE_MAX_BYTES = 600_000;
 // 카운터·기록 DB 호출 시간 제한(ms).
 const DB_TIMEOUT_MS = 3_000;
+
+// Supabase Edge Runtime 전역(응답 뒤 작업). 로컬 deno 처럼 없으면 그냥 기다린다.
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
 // 환경 변수 정수 읽기. 미설정이면 기본값, 잘못된 값이면 기본값 + 로그(값은 남기지 않음).
 function intEnv(name: string, fallback: number, min: number, max: number): number {
@@ -240,6 +250,28 @@ async function consumeQuota(userId: string): Promise<QuotaResult> {
   }
 }
 
+// 실행 기록 1행 저장(0010). 실패해도 던지지 않고 오류 종류만 로그에 남긴다(재시도 없음).
+async function recordRun(userId: string, run: RunInput): Promise<void> {
+  if (!admin) {
+    console.log('purchase_run_record_error: no_service_key');
+    return;
+  }
+  try {
+    const { error } = await admin
+      .rpc('record_purchase_link_run', { p_user_id: userId, p_run: buildRunRecord(run) })
+      .abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
+    if (error) console.log(`purchase_run_record_error: ${errorKind(error)}`);
+  } catch (e) {
+    console.log(`purchase_run_record_error: ${errorKind(e)}`);
+  }
+}
+
+// 응답을 늦추지 않도록 응답 뒤에 저장한다. 런타임이 waitUntil 을 주지 않으면(로컬 시험) 시작만 해 둔다.
+function recordRunAfterResponse(userId: string, run: RunInput): void {
+  const task = recordRun(userId, run);
+  if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime) EdgeRuntime.waitUntil(task);
+}
+
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -344,6 +376,8 @@ function logResult(channel: Channel, harvest: Harvest, link: Link | null, u: Usa
 // 요청 처리
 // ---------------------------------------------------------------------------
 Deno.serve(async (req) => {
+  const startedAt = new Date();
+  const t0 = performance.now();
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
@@ -418,6 +452,28 @@ Deno.serve(async (req) => {
   let paused = false;
   // Anthropic 호출 실패(검색 첫 호출·고르기). 몰 검색 링크로도 채우지 못하면 이 실패로 응답한다.
   let llmFailure: { reason: LlmFailure; status?: number } | null = null;
+  // 실행 기록용 단계별 소요 시간(ms, 실행하지 않은 단계는 null)과 안전 확인 결과(시도 순서대로)
+  const ms: RunInput['ms'] = { total: 0, site: null, search: null, pick: null, verify: null };
+  const verifySteps: string[] = [];
+  const run = (link: Link | null): RunInput => ({
+    startedAt,
+    model: MODEL,
+    logicVersion: LOGIC_VERSION,
+    channel,
+    hasBrand: !!brand,
+    link,
+    candidates: harvest.candidates.length,
+    site: site === '-' ? null : site,
+    pickResult: stop.pickResult ?? null,
+    searchStop: stop.search,
+    searchPaused: paused,
+    pickStop: stop.pick,
+    toolErrors: harvest.errorCodes,
+    verifySteps,
+    llmFailure: llmFailure?.reason ?? null,
+    usage,
+    ms: { ...ms, total: performance.now() - t0 },
+  });
 
   // 4-0) 사이트 안 검색(카페24) — 캡처에 주소가 보이는 쇼핑몰(몰 사전에 없는 곳)이면 웹 검색 전에 그 사이트의
   //      검색 페이지를 읽어 상품 링크를 후보로 모은다. 찾으면 웹 검색을 건너뛴다(빠르고 검색 요금이 없다).
@@ -426,6 +482,7 @@ Deno.serve(async (req) => {
   let site = '-'; // 로그용: cafe24_N(찾은 상품 수) / cafe24_none / not_cafe24 / risk_* / site_budget / 접속 실패 사유
   let siteSearchUrl: string | null = null; // 상품이 검색된 검색어의 결과 페이지(고른 링크가 없거나 확인을 못 통과하면 이 링크로)
   if (channel.via === 'domain' && !channel.mall) {
+    const tSite = performance.now();
     const domain = channel.domains[0];
     const siteDeadline = Date.now() + SITE_BUDGET_MS;
     const probe = cafe24SearchPage(domain);
@@ -460,9 +517,11 @@ Deno.serve(async (req) => {
         }
       }
     }
+    ms.site = performance.now() - tSite;
   }
 
   // 4) 1차 호출 — 웹 검색(사이트 안 검색으로 후보를 찾았으면 건너뛴다).
+  const tSearch = performance.now();
   for (let turn = 0; turn <= MAX_CONTINUATIONS && stop.search !== 'site'; turn++) {
     const remaining = deadline - Date.now();
     if (turn > 0 && remaining < MIN_CONTINUE_MS) {
@@ -497,6 +556,7 @@ Deno.serve(async (req) => {
     }
     break;
   }
+  if (stop.search !== 'site') ms.search = performance.now() - tSearch;
 
   // 시험용 상세 로그 — 시크릿 PURCHASE_DEBUG_LOG=1 일 때만(제목에 상품명이 들어간다. 시험 뒤 끈다).
   // 요청마다 읽으므로 재배포 없이 켜고 끈다.
@@ -508,6 +568,7 @@ Deno.serve(async (req) => {
   if (stop.search === 'refusal') {
     await recordFailure(user.id, 'llm_refusal');
     logResult(channel, harvest, null, usage, stop);
+    recordRunAfterResponse(user.id, run(null));
     return json({ link: null });
   }
 
@@ -519,6 +580,7 @@ Deno.serve(async (req) => {
     else if (stop.search === 'max_tokens') await recordFailure(user.id, 'llm_max_tokens');
   } else {
     // 5) 2차 호출 — 고르기(구조화 출력, 도구 없음). 모델은 후보 번호만 고른다.
+    const tPick = performance.now();
     const pick = await callAnthropic(
       {
         model: MODEL,
@@ -529,6 +591,7 @@ Deno.serve(async (req) => {
       },
       PICK_TIMEOUT_MS,
     );
+    ms.pick = performance.now() - tPick;
     if (!pick.ok) {
       await recordFailure(user.id, pick.reason, { llmStatus: pick.status });
       llmFailure = { reason: pick.reason, status: pick.status };
@@ -546,12 +609,14 @@ Deno.serve(async (req) => {
           ? (pick.data.content as { type?: unknown; text?: unknown }[]).find((b) => b?.type === 'text')
           : undefined;
         if (typeof textBlock?.text !== 'string' || !textBlock.text) {
+          stop.pickResult = 'empty';
           await recordFailure(user.id, 'llm_empty');
         } else {
           let parsed: unknown = null;
           try {
             parsed = JSON.parse(textBlock.text);
           } catch {
+            stop.pickResult = 'bad_json';
             await recordFailure(user.id, 'llm_bad_json');
           }
           // URL 은 후보 목록에서 꺼낸다(번호 범위·채널 조건은 pickToLink 가 검사)
@@ -569,20 +634,29 @@ Deno.serve(async (req) => {
   //      키가 없거나 조회에 실패하면 버린다(fail-closed).
   //   ② 실제로 열리는 안전한 https 페이지인지 직접 접속해 확인(인증서·리다이렉트·응답 코드).
   const verifyStop: StopInfo = { ...stop };
+  //   함수 로그(verifyStop.verify)엔 마지막 결과만, 실행 기록(verifySteps)엔 시도한 순서대로 모두 남긴다.
   const ensureSafe = async (candidate: Link, tag: string): Promise<Link | null> => {
-    const risk = await checkWebRisk(candidate.url, Deno.env.get('WEB_RISK_API_KEY'), WEB_RISK_TIMEOUT_MS);
-    if (risk !== 'safe') {
-      verifyStop.verify = `${tag}web_risk_${risk}`;
-      await recordFailure(user.id, risk === 'unsafe' ? 'link_unsafe' : 'link_check_unavailable');
-      return null;
+    const tVerify = performance.now();
+    let step = `${tag}error`; // 확인 도중 예외(드묾)면 이 값으로 남는다
+    try {
+      const risk = await checkWebRisk(candidate.url, Deno.env.get('WEB_RISK_API_KEY'), WEB_RISK_TIMEOUT_MS);
+      if (risk !== 'safe') {
+        step = `${tag}web_risk_${risk}`;
+        await recordFailure(user.id, risk === 'unsafe' ? 'link_unsafe' : 'link_check_unavailable');
+        return null;
+      }
+      const v = await verifyLink(candidate.url, VERIFY_TIMEOUT_MS);
+      step = `${tag}${v.ok ? `ok_${v.status}` : v.reason}`;
+      if (!v.ok) {
+        await recordFailure(user.id, 'link_unverified');
+        return null;
+      }
+      return candidate;
+    } finally {
+      verifyStop.verify = step;
+      verifySteps.push(step);
+      ms.verify = (ms.verify ?? 0) + (performance.now() - tVerify);
     }
-    const v = await verifyLink(candidate.url, VERIFY_TIMEOUT_MS);
-    verifyStop.verify = `${tag}${v.ok ? `ok_${v.status}` : v.reason}`;
-    if (!v.ok) {
-      await recordFailure(user.id, 'link_unverified');
-      return null;
-    }
-    return candidate;
   };
   if (link) link = await ensureSafe(link, '');
 
@@ -600,6 +674,7 @@ Deno.serve(async (req) => {
 
   console.log(`purchase: site=${site}`);
   logResult(channel, harvest, link, usage, verifyStop);
+  recordRunAfterResponse(user.id, run(link));
   if (!link && llmFailure) {
     // Anthropic 호출이 실패했고 몰 검색 링크로도 채우지 못함 — 실패 응답(기록은 이미 남김)
     return json({ error: llmFailure.reason }, llmFailStatus(llmFailure.reason));
