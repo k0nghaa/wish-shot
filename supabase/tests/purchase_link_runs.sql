@@ -1,9 +1,10 @@
 -- =============================================================================
--- 구매처 링크 찾기 실행 기록 검증·조회 SQL (0010_purchase_link_runs)
+-- 구매처 링크 찾기 실행 기록 검증·조회 SQL (0010_purchase_link_runs, 0011_purchase_link_run_errors)
 -- 실행: Supabase 대시보드 SQL Editor 에서 블록별로 실행(사람이 확인).
---   블록 1·2(검증)는 0010 적용 직후, 함수 배포 전에 한 번. §1~§7(조회)은 기록이 쌓인 뒤 언제든(읽기만).
--- 판정: 블록 1 은 결과가 주석의 기대값과 같아야 통과. 블록 2 는 마지막에 "모든 검사 통과"가 나오면 통과.
--- 흔적: 블록 2 는 시험 행을 넣은 뒤 블록 안에서 모든 변경을 되돌린다(남는 것 없음).
+--   블록 1·2(검증)는 0010 적용 직후, 블록 3·4(검증)는 0011 적용 직후, 함수 배포 전에 한 번.
+--   §1~§8(조회)은 기록이 쌓인 뒤 언제든(읽기만). §1·§8 은 0011 을 적용해야 실행된다.
+-- 판정: 블록 1·3 은 결과가 주석의 기대값과 같아야 통과. 블록 2·4 는 마지막에 "모든 검사 통과"가 나오면 통과.
+-- 흔적: 블록 2·4 는 시험 행을 넣은 뒤 블록 안에서 모든 변경을 되돌린다(남는 것 없음).
 -- 조회 블록의 params: start_day(이 날짜부터, 한국 날짜), who('users' = 개발자 제외 · 'internal' · 'all'),
 --   ver(로직 버전, null 이면 전부). 블록마다 params 를 따로 고친다.
 -- =============================================================================
@@ -116,25 +117,138 @@ $$;
 select 'purchase_link_runs.sql 블록 2: 모든 검사 통과(시험 데이터는 롤백되어 남지 않음)' as result;
 
 
+-- -----------------------------------------------------------------------------
+-- 블록 3 (0011 권한) — 기대:
+--   function 행 → anon false, authenticated false, service_role true
+--   table 행    → 전부 false(테이블은 함수로만 쓴다)
+-- -----------------------------------------------------------------------------
+select 'function' as kind, f.obj,
+       has_function_privilege('anon',          f.obj, 'EXECUTE') as anon,
+       has_function_privilege('authenticated', f.obj, 'EXECUTE') as authenticated,
+       has_function_privilege('service_role',  f.obj, 'EXECUTE') as service_role
+from (values ('public.record_purchase_link_run_error(uuid,timestamptz,text)')) as f(obj)
+union all
+select 'table', t.obj,
+       has_table_privilege('anon',          t.obj, 'SELECT,INSERT,UPDATE,DELETE'),
+       has_table_privilege('authenticated', t.obj, 'SELECT,INSERT,UPDATE,DELETE'),
+       has_table_privilege('service_role',  t.obj, 'SELECT,INSERT,UPDATE,DELETE')
+from (values ('ops.purchase_link_run_errors')) as t(obj);
+
+-- -----------------------------------------------------------------------------
+-- 블록 4 (0011 동작) — 블록 전체(do ~ 마지막 select)를 한 번에 실행한다. 방식은 블록 2 와 같다.
+-- -----------------------------------------------------------------------------
+do $$
+declare
+  dev       uuid := gen_random_uuid();
+  usr       uuid := gen_random_uuid();
+  n0        bigint;
+  runs0     bigint;
+  failures0 bigint;
+  quota0    bigint;
+  rec       ops.purchase_link_run_errors;
+  bad       text;
+  failed    boolean;
+  outcome   text;
+begin
+  begin
+    insert into ops.internal_users (user_id) values (dev);
+    select count(*) into n0 from ops.purchase_link_run_errors;
+    select count(*) into runs0 from ops.purchase_link_runs;
+    select coalesce(sum(count), 0) into failures0 from ops.purchase_link_failures;
+    select coalesce(sum(count), 0) into quota0 from ops.purchase_link_quota_global;
+
+    -- ── 1. 일반 사용자 호출: 1행, 오류 코드·요청 시각 그대로, 개발자 아님 ──
+    set local role service_role;
+    perform public.record_purchase_link_run_error(usr, '2026-12-30T01:02:03.456Z', '23514');
+    reset role;
+    select * into rec from ops.purchase_link_run_errors order by id desc limit 1;
+    assert rec.error_code = '23514' and not rec.is_internal, '1-1: 오류 코드, is_internal=false';
+    assert rec.created_at = '2026-12-30T01:02:03.456Z'::timestamptz, '1-2: 요청 시각은 함수가 보낸 값';
+
+    -- ── 2. 개발자 호출 / 시각이 없으면 저장 시각 ──
+    set local role service_role;
+    perform public.record_purchase_link_run_error(dev, null, 'timeout');
+    reset role;
+    select * into rec from ops.purchase_link_run_errors order by id desc limit 1;
+    assert rec.is_internal, '2-1: ops.internal_users 의 id 는 is_internal=true';
+    assert rec.created_at = now(), '2-2: 시각이 없으면 now()';
+
+    -- ── 3. 칸은 번호·시각·개발자 여부·오류 코드뿐이다 ──
+    assert (
+      select array_agg(column_name::text order by column_name) from information_schema.columns
+       where table_schema = 'ops' and table_name = 'purchase_link_run_errors'
+    ) = array['created_at', 'error_code', 'id', 'is_internal'], '3-1: 다른 칸이 있으면 안 된다';
+
+    -- ── 4. 코드 형식이 아닌 값(도메인·문장·빈 값·긴 값)은 거절 ──
+    foreach bad in array array['example.com', 'violates check constraint', '', repeat('a', 41)] loop
+      failed := false;
+      begin
+        set local role service_role;
+        perform public.record_purchase_link_run_error(usr, now(), bad);
+      exception when check_violation then failed := true;
+      end;
+      reset role;
+      assert failed, format('4-1: 거절해야 하는 값 "%s"', bad);
+    end loop;
+
+    -- ── 5. 실행 기록·실패 횟수·한도 카운터는 그대로다 ──
+    assert (select count(*) from ops.purchase_link_run_errors) = n0 + 2, '5-1: 성공한 호출 2번만 행이 생긴다';
+    assert (select count(*) from ops.purchase_link_runs) = runs0, '5-2: 실행 기록 행 수 그대로';
+    assert (select coalesce(sum(count), 0) from ops.purchase_link_failures) = failures0, '5-3: 실패 횟수 그대로';
+    assert (select coalesce(sum(count), 0) from ops.purchase_link_quota_global) = quota0, '5-4: 한도 카운터 그대로';
+
+    raise exception using message = 'purchase_link_run_errors_test_passed';
+  exception
+    when assert_failure then outcome := sqlerrm;
+    when others then outcome := sqlerrm;
+  end;
+
+  if outcome is distinct from 'purchase_link_run_errors_test_passed' then
+    raise exception 'purchase_link_runs.sql 블록 4 실패 — %', outcome;
+  end if;
+end
+$$;
+
+select 'purchase_link_runs.sql 블록 4: 모든 검사 통과(시험 데이터는 롤백되어 남지 않음)' as result;
+
+
 -- =============================================================================
 -- 조회 (읽기만)
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- §1 누락 확인 — 한국 날짜별 한도 카운터(0007, 한도를 통과한 요청 수)와 기록 행 수.
---   missing 이 0보다 크면 저장 실패(함수 로그 purchase_run_record_error)나 0010 적용 전 배포를 의심한다.
+-- §1 누락 확인 — 한국 날짜별 한도 카운터(0007, 한도를 통과한 요청 수)와 기록 행 수, 저장 실패 이유(0011).
+--   missing 이 0보다 크면 error_codes(오류 코드×건수)에서 이유를 본다. 코드의 뜻은 §8.
+--   missing 이 error_rows 보다 크면 이유도 남지 않은 누락이다: 0010·0011 적용·배포 전, DB 연결 끊김, 저장 전 함수 종료.
+--   error_rows 가 더 크면 시간 초과로 실패 처리했지만 DB 에는 저장된 경우다(timeout).
 --   카운터에는 개발자 호출도 들어 있으므로 여기서는 개발자를 빼지 않는다.
 -- -----------------------------------------------------------------------------
-with params as (select date '2026-12-30' as start_day)
+with params as (select date '2026-12-30' as start_day),
+runs as (
+  select (created_at at time zone 'Asia/Seoul')::date as day, count(*) as n
+  from ops.purchase_link_runs
+  group by 1
+),
+errors as (
+  select day, sum(n) as n, string_agg(error_code || '×' || n, ', ' order by n desc, error_code) as codes
+  from (
+    select (created_at at time zone 'Asia/Seoul')::date as day, error_code, count(*) as n
+    from ops.purchase_link_run_errors
+    group by 1, 2
+  ) c
+  group by day
+)
 select g.day,
-       g.count                                              as quota_calls,
-       count(r.id)                                          as run_rows,
-       g.count - count(r.id)                                as missing
+       g.count                       as quota_calls,
+       coalesce(r.n, 0)              as run_rows,
+       g.count - coalesce(r.n, 0)    as missing,
+       coalesce(e.n, 0)              as error_rows,
+       e.codes                       as error_codes
 from ops.purchase_link_quota_global g
 cross join params p
-left join ops.purchase_link_runs r on (r.created_at at time zone 'Asia/Seoul')::date = g.day
+left join runs r   on r.day = g.day
+left join errors e on e.day = g.day
 where g.day >= p.start_day
-group by g.day, g.count
 order by g.day desc;
 
 -- -----------------------------------------------------------------------------
@@ -297,3 +411,21 @@ from ops.purchase_link_runs r cross join params p cross join unnest(r.verify_ste
 where (r.created_at at time zone 'Asia/Seoul')::date >= p.start_day and (p.who = 'all' or (p.who = 'internal') = r.is_internal)
 group by 2
 order by 1, 3 desc;
+
+-- -----------------------------------------------------------------------------
+-- §8 저장 실패 이유 — 한국 날짜·오류 코드별 건수(0011). 날짜별 누락 수는 §1 에서 함께 본다.
+--   error_code: 23514 등 5자리 = Postgres 오류(23514 값 범위·23502 필수 칸 없음), PGRST* = API 오류(PGRST202 함수 없음),
+--     http_N = 코드 없는 HTTP 오류, timeout = 3초 초과, network = 연결 실패, 그 밖 = 예외 이름·unknown.
+-- -----------------------------------------------------------------------------
+with params as (select date '2026-12-30' as start_day, 'all'::text as who)
+select (e.created_at at time zone 'Asia/Seoul')::date as day,
+       e.error_code,
+       count(*)                                       as errors,
+       count(*) filter (where e.is_internal)          as internal_errors,
+       min(e.created_at)                              as first_at,
+       max(e.created_at)                              as last_at
+from ops.purchase_link_run_errors e, params p
+where (e.created_at at time zone 'Asia/Seoul')::date >= p.start_day
+  and (p.who = 'all' or (p.who = 'internal') = e.is_internal)
+group by 1, 2
+order by 1 desc, errors desc, e.error_code;

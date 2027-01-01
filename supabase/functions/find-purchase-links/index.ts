@@ -35,6 +35,8 @@
 //     public.record_purchase_link_run(0010, service_role 전용)으로 1행 남긴다. 응답을 보낸 뒤
 //     저장하고(EdgeRuntime.waitUntil) 실패해도 재시도하지 않는다. 사용자 id·제품명·브랜드·전체 URL 은
 //     넣지 않는다(개발자 호출 여부만 DB 함수가 판정). 개인정보처리방침 1·7절.
+//     저장에 실패하면 오류 코드·요청 시각만 public.record_purchase_link_run_error(0011)로 한 번 남기고,
+//     그것도 실패하면 함수 로그에만 남긴다(run_record.ts).
 //   - Claude API 키(ANTHROPIC_API_KEY)는 이 함수의 시크릿에만.
 //   - 요청 한도: 입력 검증을 통과한 요청만, Anthropic 을 부르기 전에 센다. 카운터는 DB 함수
 //     public.consume_purchase_link_quota(0007, service_role 전용). 카운터 오류·시간 초과는
@@ -50,7 +52,6 @@ import {
   type Harvest,
   type Link,
   type RunInput,
-  buildRunRecord,
   MAX_BRAND_LEN,
   MAX_PRODUCT_NAME_LEN,
   cafe24SearchPage,
@@ -87,6 +88,7 @@ import {
   buildSearchTool,
   buildSearchUserMessage,
 } from './prompt.ts';
+import { type Rpc, saveRun } from './run_record.ts';
 import { checkWebRisk } from './safety.ts';
 import { fetchSitePage } from './site.ts';
 import { verifyLink } from './verify.ts';
@@ -250,25 +252,14 @@ async function consumeQuota(userId: string): Promise<QuotaResult> {
   }
 }
 
-// 실행 기록 1행 저장(0010). 실패해도 던지지 않고 오류 종류만 로그에 남긴다(재시도 없음).
-async function recordRun(userId: string, run: RunInput): Promise<void> {
-  if (!admin) {
-    console.log('purchase_run_record_error: no_service_key');
-    return;
-  }
-  try {
-    const { error } = await admin
-      .rpc('record_purchase_link_run', { p_user_id: userId, p_run: buildRunRecord(run) })
-      .abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
-    if (error) console.log(`purchase_run_record_error: ${errorKind(error)}`);
-  } catch (e) {
-    console.log(`purchase_run_record_error: ${errorKind(e)}`);
-  }
-}
+// 실행 기록 저장용 DB 함수 호출(호출마다 시간 제한). 저장·실패 처리는 run_record.ts.
+const runRpc: Rpc | null = admin
+  ? (fn, args) => admin.rpc(fn, args).abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS))
+  : null;
 
 // 응답을 늦추지 않도록 응답 뒤에 저장한다. 런타임이 waitUntil 을 주지 않으면(로컬 시험) 시작만 해 둔다.
 function recordRunAfterResponse(userId: string, run: RunInput): void {
-  const task = recordRun(userId, run);
+  const task = saveRun(runRpc, userId, run);
   if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime) EdgeRuntime.waitUntil(task);
 }
 
