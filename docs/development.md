@@ -57,6 +57,7 @@ $env:APP_VARIANT='development'; npx expo start --dev-client --tunnel --scheme wi
 | `npx expo lint` | ESLint |
 | `npx expo-doctor` | 설정·의존성 정합성 점검(패치 미스매치가 나와도 `expo install --fix`는 하지 않음) |
 | `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts` | 구매처 함수 순수 로직 + 앱 입구 채널 판별 단위 시험(네트워크·키 없음) |
+| `deno test --no-lock supabase/tests/purchase_link_result_test.ts` | 앱의 링크 찾기 시간 제한·결과 판정·결과 이벤트 속성 시험(설치된 supabase-js를 가짜 통신에 연결, `node_modules` 필요) |
 | `deno test --no-lock supabase/tests/purchase_run_record_test.ts` | 구매처 함수의 실행 기록 저장·저장 실패 이유 저장 시험(배포 함수를 가짜 통신에 연결, `node_modules` 필요) |
 | `deno test --no-lock supabase/tests/session_vault_test.ts supabase/tests/support_mail_test.ts` | 세션 저장 어댑터 + 문의 메일 주소 시험(약 30초, `node_modules` 필요 — 설치된 supabase-js를 가짜 서버·가짜 저장소에 연결). 끝에 `-- --baseline`을 붙이면 고치기 전 동작으로 같은 사례를 돌려 실패를 보인다 |
 | `deno test --no-lock --allow-read supabase/tests/*_test.ts` | Deno 시험 전부(계정 서버 함수·계정 판단 규칙·계측 이벤트 대조 포함). `analytics_events_test.ts`가 지시서와 `analytics.ts`를 읽어 `--allow-read`가 필요하다 |
@@ -367,12 +368,12 @@ npx supabase@2.121.0 secrets set PURCHASE_LIMIT_USER_HOURLY=10 PURCHASE_LIMIT_US
 ```
 
 - 이름 없이 `functions deploy`를 하면 이 폴더의 함수가 전부 올라갑니다.
-- 단위 시험(네트워크·키 없음): `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts`(앱 입구 채널 판별 포함), 실행 기록 저장은 `supabase/tests/purchase_run_record_test.ts`. 타입 검사: `deno check --no-lock supabase/functions/find-purchase-links/index.ts`.
+- 단위 시험(네트워크·키 없음): `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts`(앱 입구 채널 판별 포함), 실행 기록 저장은 `supabase/tests/purchase_run_record_test.ts`, 앱 쪽 결과 판정은 `supabase/tests/purchase_link_result_test.ts`. 타입 검사: `deno check --no-lock supabase/functions/find-purchase-links/index.ts`.
 - 한도 권한·동작 검증 SQL: `supabase/tests/purchase_link_quota.sql`(SQL Editor, rollback)
 - 실패 원인은 `ops.purchase_link_failures`에 남습니다(사용자·한국 날짜·사유·횟수 — 내용 없음).
 - **실행 기록**(`0010`): 한도를 통과한 요청마다 `ops.purchase_link_runs`에 1행 — 입구 채널(사전의 몰 id 또는 캡처 도메인)·찾은 링크의 도메인·링크 종류·후보 수·고르기 결과·종료 사유·도구 오류·안전 확인 결과(시도 순서대로)·검색 횟수·토큰·단계별 소요 시간·로직 버전. 사용자 id·제품명·브랜드·전체 URL은 넣지 않고, 개발자 호출(`ops.internal_users`)만 표시합니다. 응답을 보낸 뒤 저장하고(`EdgeRuntime.waitUntil`) 실패하면 아래 저장 실패 이유를 남깁니다. 찾기 흐름·몰 사전·프롬프트·모델을 바꿔 결과가 달라질 수 있으면 `prompt.ts`의 `LOGIC_VERSION`을 올립니다.
   - 배포 순서(사람): 개인정보처리방침(1·7절) `main` 머지로 게시·노션 동기화 → `0010` 적용 → `supabase/tests/purchase_link_runs.sql` 블록 1·2 → 타입 재생성 → `find-purchase-links` 배포. 되돌리기: `supabase/rollback/0010_purchase_link_runs_down.sql`.
-  - 조회: 같은 파일의 §1(한도 카운터와 행 수 비교 — 누락 수와 저장 실패 이유)·§2(채널별 성공률·시간·요청당 비용)·§3(못 찾은 이유)·§4(사전에 없는 판매처)·§5(찾은 링크 도메인)·§6(단계별 시간)·§7(종료 사유·도구 오류·확인 결과)·§8(저장 실패 이유). 앱이 먼저 시간 초과(90초)했거나 요청이 서버에 닿지 않은 경우는 이 기록으로 알 수 없습니다.
+  - 조회: 같은 파일의 §1(한도 카운터와 행 수 비교 — 누락 수와 저장 실패 이유)·§2(채널별 성공률·시간·요청당 비용)·§3(못 찾은 이유)·§4(사전에 없는 판매처)·§5(찾은 링크 도메인)·§6(단계별 시간)·§7(종료 사유·도구 오류·확인 결과)·§8(저장 실패 이유). 앱이 먼저 시간 초과(90초)했거나 요청이 서버에 닿지 않은 경우는 이 기록으로 알 수 없습니다 — 앱이 PostHog로 보내는 `purchase_link_started`·`purchase_link_result`로 봅니다(정의·중단 계산·실기기 확인: [트래킹 플랜](testing/tracking-plan.md)).
 - **저장 실패 이유**(`0011`): 실행 기록 저장에 실패하면 오류 코드(Postgres·PostgREST 코드, `http_N`, `timeout`, `network` 등)·요청 시각·개발자 호출 여부만 `ops.purchase_link_run_errors`에 한 번 저장합니다. 함수 로그에는 `purchase_run_record_error`가 남고, 이유 저장도 실패하면 `purchase_run_error_record_error`가 더 남습니다. 어느 쪽도 다시 시도하지 않고 응답은 바뀌지 않습니다. 오류 메시지 원문은 저장도 로그도 하지 않습니다.
   - 배포 순서(사람): 개인정보처리방침이 이 기록을 다루는지 확인(고치면 게시·노션 동기화) → `0011` 적용 → `supabase/tests/purchase_link_runs.sql` 블록 3·4 → 타입 재생성 → `find-purchase-links` 배포. 되돌리기: 이전 버전 함수 배포 → `supabase/rollback/0011_purchase_link_run_errors_down.sql`.
 - 후보를 확인할 시험 때만 `PURCHASE_DEBUG_LOG=1`로 후보 주소·제목을 함수 로그에 남기고, 시험 뒤 지웁니다.

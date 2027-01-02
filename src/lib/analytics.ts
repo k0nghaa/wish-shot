@@ -2,12 +2,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PostHog } from 'posthog-react-native';
 import { AppState } from 'react-native';
 
+import type { PurchaseLinkResultProps } from '@/lib/purchaseLinkResult';
+
 /**
  * 계측 — PostHog 캡슐화 모듈. 화면·훅은 이 모듈만 import 한다
  * (supabase 직접 호출 금지와 같은 사상 — `posthog-react-native` 를 직접 부르지 않는다).
  *
  * 불변식:
  * - 콘텐츠 미수집: 속성은 아래 타입의 enum·boolean·수치만. 상품명·가격·URL·OCR 원문 금지.
+ *   예외: 링크 찾기 시작·결과 이벤트의 search_id(찾기마다 새로 만드는 임의 ID). 두 이벤트에만 쓰고
+ *   wish-shot 서버로 보내거나 다른 곳에 저장하지 않는다.
  * - 키(EXPO_PUBLIC_POSTHOG_KEY) 미설정이면 모든 호출이 no-op — 키 없이 빌드해도 동작 불변.
  * - 수집 실패는 삼킨다(analysisLogs 패턴). 계측이 앱 흐름을 막지 않는다.
  * - __DEV__ 는 기본 옵트아웃(개발 기기 오염 방지). 설정 화면의 개발용 토글로만 켠다.
@@ -35,6 +39,10 @@ export type AnalyticsEventMap = {
   onboarding_step_viewed: { step: OnboardingStep };
   /** 온보딩 완주/스킵 시. */
   onboarding_finished: { result: 'completed' | 'skipped'; last_step: OnboardingStep };
+  /** 링크 찾기 요청을 보내기 직전. 결과 이벤트와 search_id 로 짝짓는다(결과가 없으면 중단). */
+  purchase_link_started: { search_id: string };
+  /** 링크 찾기가 끝났을 때(찾기 1건에 1회). 제품명·도메인·URL 미수집. */
+  purchase_link_result: PurchaseLinkResultProps;
   /** 저장 뒤 링크 붙이기가 성공했을 때(링크가 비어 있던 위시에 붙음). 속성 없음 — 링크·제품명 미수집. */
   link_attached: Record<string, never>;
   /** 스낵바 [보기] 또는 알림 목록 행을 눌러 위시 상세로 갈 때. */

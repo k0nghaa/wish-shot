@@ -565,6 +565,7 @@ export default function RegisterScreen() {
       }
       throw e;
     }
+    purchase.markSaved();
     recordAnalysisLog(id);
     markSubmitted();
     captureItemSaved();
@@ -617,6 +618,7 @@ export default function RegisterScreen() {
         memo: emptyToNull(memo),
         tags: tags.length ? tags : null,
       });
+      purchase.markSaved();
       recordAnalysisLog(existing.id);
       markSubmitted();
       captureItemSaved();

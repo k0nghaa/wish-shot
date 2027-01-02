@@ -22,7 +22,7 @@
 
 ## 2. 이벤트 택소노미 (정본)
 
-명명 규칙: `목적어_동사(과거형)`, snake_case. 속성 값은 전부 아래 enum·boolean·수치만 — **사용자 콘텐츠(사진·OCR 원문·상품명·가격·URL·메모)는 절대 싣지 않는다.**
+명명 규칙: `목적어_동사(과거형)`, snake_case. 속성 값은 전부 아래 enum·boolean·수치만 — **사용자 콘텐츠(사진·OCR 원문·상품명·가격·URL·메모)는 절대 싣지 않는다.** 예외는 `search_id` 하나다: 링크 찾기마다 새로 만드는 임의 ID로, `purchase_link_started`·`purchase_link_result`를 짝짓는 데만 쓰고 wish-shot 서버로 보내거나 다른 곳에 저장하지 않는다.
 
 | 이벤트 | 트리거 시점 | 속성 | 답하는 질문 | 구현 위치 |
 |---|---|---|---|---|
@@ -34,6 +34,8 @@
 | `item_saved` | 저장 **성공 응답** 시(버튼 탭 아님, 덮어쓰기 포함) | `source: share \| picker \| recent_photo`, `duration_ms`(마운트→성공), `had_analysis: boolean` | 질문 2ⓐ | `src/app/register.tsx` |
 | `onboarding_step_viewed` | 온보딩 각 스텝 표시 시 | `step: card_1 \| card_2 \| card_3 \| category_coachmark` | 완주율·이탈 스텝 | `src/components/Onboarding/OnboardingOverlay.tsx` |
 | `onboarding_finished` | 완주 또는 스킵 시. 온보딩 중에 공유가 와서 닫히면 보내지 않는다('봤음' 표시도 없어 다음 실행에 다시 뜬다 — 그 세션은 이탈처럼 보인다) | `result: completed \| skipped`, `last_step`(step과 동일 enum) | 이탈 지점 | 〃 |
+| `purchase_link_started` | 링크 찾기 요청을 보내기 직전(찾기 1건에 1회) | `search_id` | 링크 찾기를 몇 번 하는가, 결과를 받기 전에 얼마나 중단되는가 | `src/hooks/usePurchaseLinkSearch.ts` |
+| `purchase_link_result` | 링크 찾기가 끝났을 때(찾기 1건에 1회) | `search_id`, `result: found \| not_found \| timeout \| network_error \| rate_limited \| server_error \| unauthorized`, `kind: official \| site \| search`(`found`일 때만), `channel: domain \| mall \| none`(캡처에서 판매처를 알아낸 방법), `duration_ms`(요청→결과), `saved_before_result: boolean` — **제품명·도메인·몰 이름·URL 미수집** | 링크를 얼마나 받는가, 못 받은 이유는 무엇인가, 얼마나 걸리는가 | 〃(판정: `src/lib/purchaseLinkResult.ts`) |
 | `link_attached` | 저장 뒤 링크 붙이기가 성공했을 때(링크가 비어 있던 위시에 붙음 — `setSourceLinkIfEmpty` 성공) | — | 저장 뒤 붙이기가 얼마나 일어나는가 | `src/app/register.tsx`(`notifyLinkAttached`) |
 | `notification_opened` | 스낵바 [보기] 또는 알림 목록 행을 눌러 위시 상세로 갈 때 | `source: snackbar \| list` | 붙인 링크를 사용자가 확인하는가 | `src/app/register.tsx`(스낵바)·`src/app/(tabs)/notifications.tsx`(목록) |
 | `app_error` (갈래 F) | 전역 JS 에러 핸들러. 1.0.2부터 Sentry가 켜진 빌드에서는 루트 렌더 오류 경계가 넘긴 렌더 오류도 포함 | `name: string`(에러 클래스명), `is_fatal: boolean` — **메시지·스택 미수집** | 에러 빈도 집계(상세·네이티브 크래시는 Sentry) | `src/lib/analytics.ts`, `src/lib/monitoring.ts`(렌더 오류 경계) |
@@ -59,6 +61,18 @@
   - 재시도(reparse·영역 재지정)마다 1회씩 발화한다 — 단위는 "분석 실행"이지 "이미지"가 아니다.
 - **`register_opened` 해석 유의**: 첫 실행 온보딩이 여는 등록 폼도 `manual`로 1회 집계된다(설치당 최대 1회). 퍼널 전환율을 읽을 때 감안한다.
 - **`onboarding_step_viewed`는 스텝당 1회**(뒤로 스와이프 재노출은 중복 발화하지 않음). 단 `last_step`은 재노출을 반영한다(스킵 시점에 보고 있던 스텝). `completed` = 카드·코치마크를 지나 등록 폼 투어 진입. 등록 폼 위 코치마크 2스텝(RegisterCoachmarkTour)은 계측하지 않는다.
+- **`purchase_link_*`의 단위는 "찾기 요청"**: 다시 분석해 제품명·브랜드·판매처가 바뀌면 새 찾기라 시작·결과가 따로 나간다(앞선 찾기가 끝나기 전이면 겹칠 수 있다). 같은 조합은 한 폼에서 한 번만 찾으므로 화면을 다시 그려도 중복되지 않는다. `search_id`를 만들지 못하면 두 이벤트 모두 보내지 않고 찾기는 그대로 진행한다.
+- **`purchase_link_result.result` 판정**:
+  - `timeout`은 앱이 건 90초가 지난 경우만이다. 서버가 AI 호출 시간 초과로 돌려준 504는 `server_error`다.
+  - `rate_limited`는 요청 한도 초과(429)만이다. 한도를 확인하지 못해 거절한 503은 사용자가 한도를 넘은 것이 아니므로 `server_error`다(503만의 횟수는 `ops.purchase_link_failures`의 `quota_unavailable`).
+  - 그 밖의 오류 응답, 읽을 수 없는 응답, https가 아닌 링크도 `server_error`다. 응답을 받지 못했으면 `network_error`다.
+  - 폼을 닫거나 링크를 직접 입력해도, 저장 뒤 3분이 지나 링크를 붙이지 않아도 요청은 끝까지 가므로 **실제 결과를 그대로** 남긴다. 저장 뒤 실제로 붙었는지는 `link_attached`로 본다.
+- **`purchase_link_result`의 시간**: `duration_ms`에는 앱이 백그라운드에서 멈춰 있던 시간도 들어간다(90초를 넘을 수 있다). 소요 시간은 중앙값으로 본다. `saved_before_result`는 저장 성공 응답을 받은 뒤에 결과가 왔으면 참이다.
+- **중단된 링크 찾기는 파생 계산**(중단 이벤트는 만들지 않는다): `purchase_link_started`만 있고 같은 `search_id`의 `purchase_link_result`가 없으면 중단이다. 이벤트가 늦게 전송될 수 있어 **시작한 지 이틀이 지난 기록만** 센다. 중단된 찾기는 자동 이벤트 `Application Backgrounded`로 둘로 나눈다.
+  - 앱을 벗어난 뒤 중단: 같은 사용자(Person)의 `Application Backgrounded`가 시작 뒤 **약 2분 안**에 있다(찾기가 길어야 90초라 여유를 둔 값). 돌아올 때 OTA가 적용돼 앱이 다시 시작된 경우도 여기에 든다.
+  - 앱을 보던 중 중단: 그 이벤트가 없다. 크래시를 의심하되, 백그라운드 이벤트가 전송되지 않은 경우도 섞일 수 있다.
+  - 시작 이벤트가 기기에 저장되기 전(약 0.1초)에 앱이 종료되면 빠지므로 중단 수는 실제보다 적을 수 있다.
+- **링크 찾기의 판단 기준**: 시간 초과·네트워크 오류·중단이 몇 %를 넘으면 개선할지는 **링크 찾기가 100건 이상 쌓인 뒤** 실제 데이터를 보고 정한다.
 - **identify**: 익명 인증 부트스트랩 완료 후 Supabase 익명 uid로 `identify()` 1회(`_layout.tsx`) — PostHog 퍼널과 DB(`analysis_logs`·`items`) 지표를 같은 식별자로 조인하기 위함. uid는 가명 식별자이며 추가 개인정보를 싣지 않는다.
 - **수집 경로 강제**: 화면·훅은 `src/lib/analytics.ts`의 `capture()`만 쓴다(이벤트명·속성 타입 유니언으로 컴파일 타임 강제, `posthog-react-native` 직접 import는 eslint `no-restricted-imports` 오류). 키 미설정 시 전 호출 no-op, 실패는 삼킨다.
 - **SDK 자동 속성**(이벤트마다 붙음, `posthog-react-native` 4.78.4 `native-deps.js`): `$device_type`·`$screen_width`·`$screen_height`·`$lib`·`$lib_version`, `expo-device`의 `$device_manufacturer`·`$device_name`(모델명)·`$os_name`·`$os_version`·`$is_emulator`. **1.0.2부터** `expo-application`의 `$app_version`·`$app_build`·`$app_name`·`$app_namespace`, `expo-localization`의 `$locale`·`$timezone`(방침 §1·§4 '언어·시간대 설정'). 1.0.1까지는 앱 버전 속성이 없다.
@@ -124,6 +138,14 @@
 - [ ] 인앱 고지(`src/constants/privacy.ts`)와 방침 일치 재확인 — 로그인 정보·이메일 목적·계정 삭제·통계로 남는 것·탈퇴 사유 3년
 - [ ] 로그인 이벤트 8개 실발화 확인(아래 6절 방식, 개발용 앱)
 
+**링크 찾기 이벤트(`purchase_link_*`) 추가 확인** — OTA로 내보내기 전에 전부 체크한다
+
+- [ ] `docs/legal/privacy.html` §4 수집 항목에 링크 찾기 결과·링크 열기와 '링크 찾기마다 새로 만드는 무작위 식별자'를 넣어 게시(`main` 머지)
+- [ ] 노션 개인정보 방침 동기화
+- [ ] 인앱 고지(`src/constants/privacy.ts` 사용 통계)와 방침 일치 재확인
+- [ ] App Store Connect 앱 개인정보 확인 — '제품 상호 작용'(목적 분석, 연결됨)이 이미 선언돼 있어 바꿀 유형은 없다고 본다
+- [ ] 아래 6절 `purchase_link_*` 실발화 확인
+
 ## 6. 실발화 확인 체크리스트 (dev client — 사람 확인)
 
 준비: ① `.env`에 PostHog 키·호스트 기입 후 개발용 앱으로 접속 — PowerShell에서 `$env:APP_VARIANT='development'; npx expo start --dev-client --tunnel --scheme wishshot-dev --clear`(1.0.2부터 개발용 앱은 별도 앱이라 `APP_VARIANT`·`--scheme`이 없으면 공유 시트 사진을 인식하지 못한다. 2026-10-03 확인 때는 `npx expo start --dev-client --tunnel --clear`) ② 설정 → **계측 토글(개발용)** 켬(`__DEV__`는 기본 옵트아웃) ③ PostHog → Activity 열기. `__DEV__`에선 이벤트가 즉시 전송된다(flushAt 1).
@@ -139,6 +161,12 @@
 - [x] `item_saved` — `source`·`duration_ms`·`had_analysis` 속성 확인(저장 성공 시에만 발화)
 - [x] `onboarding_step_viewed` `card_1~3`·`category_coachmark` (※ SDK 비동기 초기화로 `Application Opened`가 card_1 뒤에 찍힐 수 있음 — 정상)
 - [x] `onboarding_finished` `result=completed`(last_step=category_coachmark) / `result=skipped`
+- [ ] `purchase_link_started`·`purchase_link_result` `result=found` — 캡처로 등록해 링크가 채워질 때까지 기다림. 각각 1회, `search_id`가 같고 `kind`·`channel`·`duration_ms`가 있으며 `saved_before_result=false`. 제품명·도메인·URL이 없는지도 본다
+- [ ] 〃 중복 없음 — 찾는 중에 가격·메모를 고치고 카테고리를 바꿔도(화면을 다시 그려도) 이벤트가 늘지 않음
+- [ ] 〃 `saved_before_result=true` — 링크를 찾는 중에 저장하고 결과를 기다림
+- [ ] 〃 `result=network_error` — 링크 칸에 '링크 찾는 중…'이 보일 때 비행기 모드를 켬(그 전에 켜면 AI 분석부터 실패해 찾기가 시작되지 않는다). 연결을 되돌린 뒤 이벤트가 도착한다
+- [ ] 〃 `result=timeout` — 로컬에서만 `src/lib/queries/purchaseLinks.ts`의 `INVOKE_TIMEOUT_MS`를 `1_000`으로 바꿔 등록(확인 뒤 되돌리고 커밋하지 않는다)
+- [ ] 〃 앱을 벗어난 뒤 중단 — 링크를 찾는 중에 홈으로 나간 뒤 앱을 강제 종료. `purchase_link_started`와 `Application Backgrounded`만 있고 같은 `search_id`의 결과가 없음(지표에는 이틀 뒤부터 잡힌다)
 - [ ] `link_attached` — 링크를 찾는 중에 저장 → 링크가 붙을 때 1회(속성 없음)
 - [ ] `notification_opened` `source=snackbar`(스낵바 [보기]) / `source=list`(알림 탭 행)
 - [x] `app_error` — 설정 → **테스트 에러 발생(개발용)**: redbox **정상 표시**(핸들러 체이닝 확인) + 이벤트 수신
