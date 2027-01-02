@@ -1,11 +1,12 @@
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { colors, hairlineWidth, radius, spacing, type } from '@/constants/theme';
 import { formatSavedDate } from '@/lib/formatDate';
 import { formatPriceKRW } from '@/lib/formatPrice';
 import { getItem, listCategories, type Category, type Item } from '@/lib/queries';
+import { openSourceLink } from '@/lib/sourceLink';
 
 /**
  * 정보 하프시트: 상세(뷰어)의 (i) 로 열리는 formSheet 라우트.
@@ -38,7 +39,7 @@ export default function ItemInfoScreen() {
 
   function openLink() {
     if (!item?.source_link) return;
-    Linking.openURL(item.source_link).catch(() => Alert.alert('링크 열기 실패', '링크를 열지 못했습니다.'));
+    openSourceLink(item.id, item.source_link).catch(() => Alert.alert('링크 열기 실패', '링크를 열지 못했습니다.'));
   }
 
   const price = item ? formatPriceKRW(item.price) : null;

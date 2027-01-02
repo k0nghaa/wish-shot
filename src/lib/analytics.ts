@@ -3,6 +3,7 @@ import { PostHog } from 'posthog-react-native';
 import { AppState } from 'react-native';
 
 import type { PurchaseLinkResultProps } from '@/lib/purchaseLinkResult';
+import type { SourceLinkOpenKind } from '@/lib/sourceLinkKind';
 
 /**
  * 계측 — PostHog 캡슐화 모듈. 화면·훅은 이 모듈만 import 한다
@@ -45,6 +46,8 @@ export type AnalyticsEventMap = {
   purchase_link_result: PurchaseLinkResultProps;
   /** 저장 뒤 링크 붙이기가 성공했을 때(링크가 비어 있던 위시에 붙음). 속성 없음 — 링크·제품명 미수집. */
   link_attached: Record<string, never>;
+  /** 위시의 링크를 여는 데 성공했을 때(상세 [링크]·정보 반시트). kind=unknown 은 이 기기에 종류 기록이 없음. URL 미수집. */
+  source_link_opened: { kind: SourceLinkOpenKind };
   /** 스낵바 [보기] 또는 알림 목록 행을 눌러 위시 상세로 갈 때. */
   notification_opened: { source: 'snackbar' | 'list' };
   /** 전역 JS 에러. name=에러 클래스명뿐 — 메시지·스택은 콘텐츠 유입 가능성 때문에 미수집. */

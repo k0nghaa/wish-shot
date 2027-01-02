@@ -37,6 +37,7 @@
 | `purchase_link_started` | 링크 찾기 요청을 보내기 직전(찾기 1건에 1회) | `search_id` | 링크 찾기를 몇 번 하는가, 결과를 받기 전에 얼마나 중단되는가 | `src/hooks/usePurchaseLinkSearch.ts` |
 | `purchase_link_result` | 링크 찾기가 끝났을 때(찾기 1건에 1회) | `search_id`, `result: found \| not_found \| timeout \| network_error \| rate_limited \| server_error \| unauthorized`, `kind: official \| site \| search`(`found`일 때만), `channel: domain \| mall \| none`(캡처에서 판매처를 알아낸 방법), `duration_ms`(요청→결과), `saved_before_result: boolean` — **제품명·도메인·몰 이름·URL 미수집** | 링크를 얼마나 받는가, 못 받은 이유는 무엇인가, 얼마나 걸리는가 | 〃(판정: `src/lib/purchaseLinkResult.ts`) |
 | `link_attached` | 저장 뒤 링크 붙이기가 성공했을 때(링크가 비어 있던 위시에 붙음 — `setSourceLinkIfEmpty` 성공) | — | 저장 뒤 붙이기가 얼마나 일어나는가 | `src/app/register.tsx`(`notifyLinkAttached`) |
+| `source_link_opened` | 상세의 [링크] 버튼이나 정보 반시트의 링크 행으로 링크를 여는 데 **성공**했을 때 1회(실패하면 보내지 않음) | `kind: official \| site \| search \| manual \| unknown` — **URL·도메인·제품명·위시 ID 미수집** | 저장한 링크를 실제로 여는가, 찾아 준 링크와 직접 넣은 링크 중 어느 쪽을 여는가 | `src/lib/sourceLink.ts`(판정: `src/lib/sourceLinkKind.ts`) |
 | `notification_opened` | 스낵바 [보기] 또는 알림 목록 행을 눌러 위시 상세로 갈 때 | `source: snackbar \| list` | 붙인 링크를 사용자가 확인하는가 | `src/app/register.tsx`(스낵바)·`src/app/(tabs)/notifications.tsx`(목록) |
 | `app_error` (갈래 F) | 전역 JS 에러 핸들러. 1.0.2부터 Sentry가 켜진 빌드에서는 루트 렌더 오류 경계가 넘긴 렌더 오류도 포함 | `name: string`(에러 클래스명), `is_fatal: boolean` — **메시지·스택 미수집** | 에러 빈도 집계(상세·네이티브 크래시는 Sentry) | `src/lib/analytics.ts`, `src/lib/monitoring.ts`(렌더 오류 경계) |
 | `sign_in_viewed` (1.2.0~) | 로그인 화면·반시트가 보였을 때 | `surface: screen \| sheet`, `entry: first_launch \| share \| signed_out \| expired \| lost \| settings \| sheet \| feature` | 어디서 로그인을 권하는가 | `src/components/account/SignInContent.tsx`(로그인 화면 두 경로)·`src/app/account/sign-in-sheet.tsx`(반시트) |
@@ -73,6 +74,12 @@
   - 앱을 보던 중 중단: 그 이벤트가 없다. 크래시를 의심하되, 백그라운드 이벤트가 전송되지 않은 경우도 섞일 수 있다. 요청 전에 세션을 읽는 단계가 끝나지 않는 경우도 섞일 수 있다 — 90초 타이머가 이 단계는 끊지 못해 결과 이벤트가 나가지 않는다.
   - 시작 이벤트가 기기에 저장되기 전(약 0.1초)에 앱이 종료되면 빠지므로 중단 수는 실제보다 적을 수 있다.
 - **링크 찾기의 판단 기준**: 시간 초과·네트워크 오류·중단이 몇 %를 넘으면 개선할지는 **링크 찾기가 100건 이상 쌓인 뒤** 실제 데이터를 보고 정한다.
+- **`source_link_opened.kind` 판정**: 링크를 저장할 때 위시별로 종류와 URL을 기기에만 저장하고(`wishshot.linkKind.<위시 id>`, 서버 미전송), 열 때 그 URL이 지금 링크와 같으면 그 종류를 보낸다.
+  - `official`·`site`·`search`: 찾은 링크를 그대로 저장했거나 저장 뒤 자동으로 붙인 링크. 값의 뜻은 `purchase_link_result.kind`와 같다.
+  - `manual`: 사용자가 직접 넣은 링크(공유로 받은 URL 포함)나 찾은 링크를 고친 것.
+  - `unknown`: 기록이 없거나 URL이 다르다. 이 기능 이전에 저장한 위시, 앱 재설치, 로그아웃했다 다시 로그인한 경우, 다른 기기에서 저장·수정한 위시, 계정을 합칠 때 같은 위시의 링크를 서버가 옮겨 채운 경우, 기기 기록을 쓰거나 읽지 못한 경우다. 기능을 내보낸 직후에는 대부분 `unknown`이므로 종류별 비율은 `unknown`을 빼고 본다.
+  - 편집 화면에서 링크를 바꾸지 않고 저장하거나, 중복 위시를 덮어쓰면서 기존 링크를 유지하면 기록도 그대로 둔다(`unknown`이던 위시가 `manual`이 되지 않는다).
+  - 단위는 "열기"다. 같은 링크를 여러 번 열면 그만큼 나가므로 연 사람 수는 Person 기준으로 본다.
 - **identify**: 익명 인증 부트스트랩 완료 후 Supabase 익명 uid로 `identify()` 1회(`_layout.tsx`) — PostHog 퍼널과 DB(`analysis_logs`·`items`) 지표를 같은 식별자로 조인하기 위함. uid는 가명 식별자이며 추가 개인정보를 싣지 않는다.
 - **수집 경로 강제**: 화면·훅은 `src/lib/analytics.ts`의 `capture()`만 쓴다(이벤트명·속성 타입 유니언으로 컴파일 타임 강제, `posthog-react-native` 직접 import는 eslint `no-restricted-imports` 오류). 키 미설정 시 전 호출 no-op, 실패는 삼킨다.
 - **SDK 자동 속성**(이벤트마다 붙음, `posthog-react-native` 4.78.4 `native-deps.js`): `$device_type`·`$screen_width`·`$screen_height`·`$lib`·`$lib_version`, `expo-device`의 `$device_manufacturer`·`$device_name`(모델명)·`$os_name`·`$os_version`·`$is_emulator`. **1.0.2부터** `expo-application`의 `$app_version`·`$app_build`·`$app_name`·`$app_namespace`, `expo-localization`의 `$locale`·`$timezone`(방침 §1·§4 '언어·시간대 설정'). 1.0.1까지는 앱 버전 속성이 없다.
@@ -96,7 +103,6 @@
 
 | 항목 | 추가 조건 |
 |---|---|
-| `source_link_opened` | AI 구매 링크 기능 검토·출시 결정 시 품질 퍼널(`link_suggested → accepted → opened`)로 확장 — **2026-11-16: 심기로 함.** 조건(구매처 링크 찾기, 1.1.0)이 충족됐다. 답하려는 질문과 구현은 별도 작업에서 정하고, 그 전까지는 `link_attached`(저장 뒤 붙은 수)만 본다 |
 | `tab_viewed`, 폴더/태그 CRUD, `settings_opened` | 해당 영역에 구체적 질문이 생길 때 (OTA로 추가 가능) |
 | 온보딩→활성화 상관 분석 | 하지 않음(자기선택 편향 + 소표본) — 완주율만 본다 |
 | 세션 리플레이 | 화면에 사용자 사진이 상시 노출되는 앱 특성상 비권장 |
@@ -138,13 +144,13 @@
 - [ ] 인앱 고지(`src/constants/privacy.ts`)와 방침 일치 재확인 — 로그인 정보·이메일 목적·계정 삭제·통계로 남는 것·탈퇴 사유 3년
 - [ ] 로그인 이벤트 8개 실발화 확인(아래 6절 방식, 개발용 앱)
 
-**링크 찾기 이벤트(`purchase_link_*`) 추가 확인** — OTA로 내보내기 전에 전부 체크한다
+**링크 찾기·링크 열기 이벤트(`purchase_link_*`·`source_link_opened`) 추가 확인** — OTA로 내보내기 전에 전부 체크한다
 
 - [x] `docs/legal/privacy.html` §4 수집 항목에 링크 찾기 결과·링크 열기와 '링크 찾기마다 새로 만드는 무작위 식별자'를 넣어 게시(PR #99 → `main`, 2027-01-02)
-- [ ] 노션 개인정보 방침 동기화
-- [ ] 인앱 고지(`src/constants/privacy.ts` 사용 통계)와 방침 일치 재확인
+- [x] 노션 개인정보 방침 동기화(2027-01-02)
+- [x] 인앱 고지(`src/constants/privacy.ts` 사용 통계)와 방침 일치 재확인(2027-01-02, 게시본 §4와 대조 — 링크 찾기 결과·링크 열기·무작위 식별자)
 - [ ] App Store Connect 앱 개인정보 확인 — '제품 상호 작용'(목적 분석, 연결됨)이 이미 선언돼 있어 바꿀 유형은 없다고 본다
-- [ ] 아래 6절 `purchase_link_*` 실발화 확인
+- [ ] 아래 6절 `purchase_link_*`·`source_link_opened` 실발화 확인
 
 ## 6. 실발화 확인 체크리스트 (dev client — 사람 확인)
 
@@ -166,6 +172,7 @@
 - [ ] 〃 `result=timeout` — 로컬에서만 `src/lib/queries/purchaseLinks.ts`의 `INVOKE_TIMEOUT_MS`를 `1_000`으로 바꿔 등록(확인 뒤 되돌리고 커밋하지 않는다)
 - [ ] 〃 앱을 벗어난 뒤 중단 — 링크를 찾는 중에 홈으로 나간 뒤 앱을 강제 종료. `purchase_link_started`와 `Application Backgrounded`만 있고 같은 `search_id`의 결과가 없음(지표에는 이틀 뒤부터 잡힌다)
 - [ ] `link_attached` — 링크를 찾는 중에 저장 → 링크가 붙을 때 1회(속성 없음)
+- [ ] `source_link_opened` — 찾은 링크가 든 위시를 상세 [링크]로 열면 `kind`가 `official`·`site`·`search` 중 하나, 링크를 직접 넣은 위시를 정보 반시트에서 열면 `kind=manual`. 각각 1회, URL이 없는지도 본다
 - [ ] `notification_opened` `source=snackbar`(스낵바 [보기]) / `source=list`(알림 탭 행)
 - [x] `app_error` — 설정 → **테스트 에러 발생(개발용)**: redbox **정상 표시**(핸들러 체이닝 확인) + 이벤트 수신
 

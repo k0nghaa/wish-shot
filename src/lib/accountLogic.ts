@@ -305,7 +305,7 @@ const isSessionKey = (k: string) => /^sb-.+-auth-token/.test(k); // -code-verifi
 
 /**
  * 로그아웃·계정 삭제 때 지울 저장 키(설계 4 표와 키 단위로 같다). 세션 키는 사용자가 고른 이 두 경우에만 지운다.
- * - 로그아웃: 세션·세션 사본·알림 기록·사진 주소 캐시. 남김 = accountState(로그아웃으로 바꿈)·최근 로그인·1회 표시·합칠 것 남음·세션 보관·본 표시.
+ * - 로그아웃: 세션·세션 사본·알림 기록·사진 주소 캐시·링크 종류 기록. 남김 = accountState(로그아웃으로 바꿈)·최근 로그인·1회 표시·합칠 것 남음·세션 보관·본 표시.
  * - 계정 삭제: wishshot.* 전부(개발용 wishshot.dev.* 는 도구라 남김)와 세션.
  * 다른 라이브러리의 값은 건드리지 않는다(AsyncStorage.clear 금지).
  */
@@ -314,7 +314,8 @@ export function keysToRemove(allKeys: readonly string[], kind: CleanupKind): str
     if (isSessionKey(k)) return true;
     if (!k.startsWith('wishshot.') || k.startsWith('wishshot.dev.')) return false;
     if (kind === 'delete_account') return true;
-    return k === 'wishshot.sessionCopy' || k === 'wishshot.notifications' || k.startsWith('wishshot.signedurl.');
+    if (k.startsWith('wishshot.signedurl.') || k.startsWith('wishshot.linkKind.')) return true;
+    return k === 'wishshot.sessionCopy' || k === 'wishshot.notifications';
   });
 }
 

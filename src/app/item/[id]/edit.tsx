@@ -36,6 +36,7 @@ import {
   uploadItemImageThumb,
   type Category,
 } from '@/lib/queries';
+import { decideLinkKind } from '@/lib/sourceLinkKind';
 
 const emptyToNull = (s: string): string | null => (s.trim() ? s.trim() : null);
 
@@ -69,6 +70,7 @@ export default function ItemEditScreen() {
   const [brand, setBrand] = useState('');
   const [price, setPrice] = useState('');
   const [sourceLink, setSourceLink] = useState('');
+  const [initialLink, setInitialLink] = useState<string | null>(null); // 편집 전 링크(링크 종류 기록을 그대로 둘지 판정용)
   const [memo, setMemo] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [categoryId, setCategoryId] = useState<string | null>(null); // null = 미분류
@@ -93,6 +95,7 @@ export default function ItemEditScreen() {
         setPrice(item.price != null ? String(item.price) : '');
         const existingLink = item.source_link ?? '';
         setSourceLink(existingLink);
+        setInitialLink(item.source_link);
         // 링크붙이기: 기존 링크가 없으면 프리필, 있으면(다르면) 무단 덮어쓰기 없이 확인 후 교체.
         if (linkPrefill) {
           if (!existingLink) {
@@ -160,6 +163,7 @@ export default function ItemEditScreen() {
         brand: emptyToNull(brand),
         price: parsePrice(price),
         sourceLink: emptyToNull(sourceLink),
+        linkKind: decideLinkKind({ url: sourceLink, previousUrl: initialLink }),
         memo: emptyToNull(memo),
         tags: tags.length ? tags : null,
       });

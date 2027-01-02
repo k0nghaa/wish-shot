@@ -59,6 +59,7 @@ import {
 import { capture, identifyUser, resetAnalytics } from '@/lib/analytics';import { clearAllNotifications, pruneMissingItems } from '@/lib/notifications';
 import { isSessionRejected, runStartOver } from '@/lib/sessionVault';
 import { showSnackbar } from '@/lib/snackbar';
+import { linkKinds } from '@/lib/sourceLink';
 import { createDetachedClient, SESSION_STORAGE_KEY, sessionVault, supabase } from '@/lib/supabase';
 
 import { isUserInitiatedSignOut, runUserSignOut } from './auth';
@@ -553,6 +554,7 @@ async function clearDevice(kind: 'sign_out' | 'delete_account'): Promise<void> {
     await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     await sessionVault.storage.removeItem(SESSION_STORAGE_KEY);
   });
+  linkKinds.invalidate(); // 아래에서 지운 뒤에, 저장 중이던 위시의 링크 종류 기록이 다시 생기지 않게
   try {
     const keys = await AsyncStorage.getAllKeys();
     await AsyncStorage.multiRemove(keysToRemove(keys, kind));

@@ -55,7 +55,9 @@ import {
   type AnalysisStatus,
   type Category,
   type Item,
+  type PurchaseLink,
 } from '@/lib/queries';
+import { decideLinkKind } from '@/lib/sourceLinkKind';
 import type { Json } from '@/types/database';
 
 const emptyToNull = (s: string): string | null => (s.trim() ? s.trim() : null);
@@ -315,6 +317,17 @@ export default function RegisterScreen() {
     !!aiResult?.productName &&
     normalizeName(brand, productName) === normalizeName(aiResult.brand, aiResult.productName);
   const sourceLink = sourceLinkEdit ?? (linkMatchesForm ? purchase.link?.url : undefined) ?? '';
+  // 링크 칸을 처음 손댈 때 채워져 있던 찾은 링크(고쳤다가 그대로 되돌리면 찾은 링크로 기록한다 — 계측용).
+  const touchedFoundLinkRef = useRef<PurchaseLink | null>(null);
+  function editSourceLink(text: string) {
+    if (sourceLinkEdit === null && linkMatchesForm) touchedFoundLinkRef.current = purchase.link;
+    setSourceLinkEdit(text);
+  }
+  // 저장할 링크의 종류 기록(찾은 종류 / 직접 입력 / 없음).
+  function formLinkKind() {
+    const found = sourceLinkEdit === null ? purchase.link : touchedFoundLinkRef.current;
+    return decideLinkKind({ url: sourceLink, found });
+  }
   const linkSearching = linkMatchesForm && purchase.searching && sourceLink === '';
   // 자동 찾기가 끝났는데 링크가 없고 칸을 손대지 않았으면 직접 입력을 안내한다(자리표시).
   const linkNotFound = sourceLinkEdit === null && linkMatchesForm && purchase.notFound;
@@ -551,6 +564,7 @@ export default function RegisterScreen() {
         brand: emptyToNull(brand),
         price: parsePrice(price),
         sourceLink: emptyToNull(sourceLink),
+        linkKind: formLinkKind(),
         memo: emptyToNull(memo),
         tags: tags.length ? tags : null,
       });
@@ -615,6 +629,7 @@ export default function RegisterScreen() {
         brand: emptyToNull(brand),
         price: parsePrice(price),
         sourceLink: keepExistingLink ? existing.source_link : emptyToNull(sourceLink),
+        linkKind: keepExistingLink ? { action: 'keep' } : formLinkKind(),
         memo: emptyToNull(memo),
         tags: tags.length ? tags : null,
       });
@@ -829,7 +844,7 @@ export default function RegisterScreen() {
                   autoCorrect={false}
                   keyboardType="url"
                   value={sourceLink}
-                  onChangeText={setSourceLinkEdit}
+                  onChangeText={editSourceLink}
                   editable={!saving && !overwriteBusy}
                   accessibilityLabel={linkSearching ? '링크 찾는 중' : '링크'}
                 />

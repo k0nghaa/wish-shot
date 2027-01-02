@@ -302,6 +302,7 @@
 | `sessionCopy`·`sessionArchive`(anon-session-fix) | 세션 사본·보관 목록 | 사본만 지움 | 지움 |
 | `onboardingShown`·`privacyNoticeShown.v*`·`regionNoticeShown` | 본 표시 | 남김 | 지움 |
 | `notifications`·`signedurl.*` | 알림 기록·사진 주소 캐시 | 지움 | 지움 |
+| `linkKind.*` | 위시별 링크 종류 기록(계측용) | 지움 | 지움 |
 | 세션 `sb-…-auth-token`·PostHog 저장값·사진 캐시(`expo-image` `clearDiskCache`) | — | 세션 지움·PostHog 초기화·사진 캐시 지움 | 같음 |
 
 - 세션 저장 키는 supabase-js 기본값 그대로 둔다(바꾸면 기존 사용자 세션 소실).

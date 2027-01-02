@@ -1,4 +1,6 @@
 import { normalizeName } from '@/lib/normalize';
+import { linkKinds } from '@/lib/sourceLink';
+import { decideLinkKind, type LinkKindChange } from '@/lib/sourceLinkKind';
 import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/types/database';
 
@@ -22,6 +24,8 @@ export interface NewItemInput {
   brand?: string | null;
   price?: number | null;
   sourceLink?: string | null;
+  /** 링크 종류 기록(기기 안, 계측용)을 어떻게 바꿀지 — decideLinkKind 로 정한다. DB 에는 저장하지 않는다. */
+  linkKind: LinkKindChange;
   memo?: string | null;
   tags?: string[] | null;
 }
@@ -90,6 +94,7 @@ export async function getItem(id: string): Promise<Item> {
  * 등록 화면은 이를 덮어쓰기 모달로 폴백한다.
  */
 export async function createItem(input: NewItemInput): Promise<Item> {
+  const recordLinkKind = linkKinds.begin();
   const userId = await getCurrentUserId();
   const { data, error } = await supabase
     .from('items')
@@ -113,6 +118,7 @@ export async function createItem(input: NewItemInput): Promise<Item> {
     if (error.code === '23505') throw new DuplicateItemError();
     throw new Error(`아이템을 저장하지 못했습니다: ${error.message}`);
   }
+  recordLinkKind(data.id, data.source_link, input.linkKind);
   return data;
 }
 
@@ -123,6 +129,8 @@ export interface UpdateItemInput {
   brand?: string | null;
   price?: number | null;
   sourceLink?: string | null;
+  /** NewItemInput.linkKind 와 같다. */
+  linkKind: LinkKindChange;
   memo?: string | null;
   tags?: string[] | null;
 }
@@ -138,6 +146,7 @@ export interface UpdateItemInput {
  * 위반이 나지 않는다.
  */
 export async function updateItem(id: string, input: UpdateItemInput): Promise<Item> {
+  const recordLinkKind = linkKinds.begin();
   const { data, error } = await supabase
     .from('items')
     .update({
@@ -157,23 +166,27 @@ export async function updateItem(id: string, input: UpdateItemInput): Promise<It
     if (error.code === '23505') throw new DuplicateItemError();
     throw new Error(`아이템을 수정하지 못했습니다: ${error.message}`);
   }
+  recordLinkKind(data.id, data.source_link, input.linkKind);
   return data;
 }
 
 /**
  * 저장 뒤 링크 붙이기(구매처 찾기): 아이템의 링크가 **아직 비어 있을 때만** source_link 를 채운다.
  * 그사이 사용자가 편집 화면에서 링크를 넣었으면 덮어쓰지 않는다(조건부 update). 붙였으면 true.
- * 다른 필드·normalized_name 은 건드리지 않으므로 중복 위험이 없다.
+ * 다른 필드·normalized_name 은 건드리지 않으므로 중복 위험이 없다. 붙였으면 찾은 종류를 기기에 기록한다.
  */
-export async function setSourceLinkIfEmpty(id: string, url: string): Promise<boolean> {
+export async function setSourceLinkIfEmpty(id: string, link: { url: string; kind: string }): Promise<boolean> {
+  const recordLinkKind = linkKinds.begin();
   const { data, error } = await supabase
     .from('items')
-    .update({ source_link: url })
+    .update({ source_link: link.url })
     .eq('id', id)
     .is('source_link', null)
     .select('id');
   if (error) throw new Error(`링크를 저장하지 못했습니다: ${error.message}`);
-  return (data?.length ?? 0) > 0;
+  const attached = (data?.length ?? 0) > 0;
+  if (attached) recordLinkKind(id, link.url, decideLinkKind({ url: link.url, found: link }));
+  return attached;
 }
 
 /**
@@ -194,6 +207,7 @@ export async function deleteItems(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   const { error } = await supabase.from('items').delete().in('id', ids);
   if (error) throw new Error(`아이템을 삭제하지 못했습니다: ${error.message}`);
+  linkKinds.remove(ids);
 }
 
 /**
@@ -233,4 +247,5 @@ export async function findDuplicateItem(
 export async function deleteItem(id: string): Promise<void> {
   const { error } = await supabase.from('items').delete().eq('id', id);
   if (error) throw new Error(`아이템을 삭제하지 못했습니다: ${error.message}`);
+  linkKinds.remove([id]);
 }

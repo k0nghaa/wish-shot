@@ -108,6 +108,8 @@ src/
     photoLibrary.ts           # 최근 사진 가져오기·앨범 원본 삭제(expo-media-library/legacy)
     purchaseChannel.ts        # 입구 채널 판별(순수 함수 — Deno 테스트가 import)
     purchaseLinkResult.ts     # 링크 찾기 시간 제한·결과 판정·중복 방지와 시작·결과 이벤트 흐름(startLinkSearch)(import 없음 — Deno 테스트가 import)
+    sourceLink.ts             # 위시 링크 열기(source_link_opened 계측) + 위시별 링크 종류 기록(기기 안, 서버 미전송)
+    sourceLinkKind.ts         # 링크 종류 판정·기록 갱신(import 없음 — Deno 테스트가 import)
     shareIntent.ts            # 공유 값 판정(순수 함수)
     notifications.ts          # 기기 안 알림 저장소(AsyncStorage, 서버 미전송) + 링크 찾는 중인 위시(메모리)
     snackbar.ts               # 스낵바 대기열(화면 밖에서도 호출)
@@ -155,7 +157,7 @@ tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
 
 전체 명령과 순서는 [개발 가이드](docs/development.md). 여기엔 에이전트가 직접 쓰는 것과 지킬 점만 둔다.
 
-- 검증: `npx tsc --noEmit` · `npx expo lint` · `npx expo-doctor` · `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts supabase/tests/purchase_run_record_test.ts supabase/tests/purchase_link_result_test.ts` · `deno test --no-lock supabase/tests/session_vault_test.ts supabase/tests/support_mail_test.ts`(약 30초, `node_modules` 필요) · `deno check --no-lock supabase/functions/find-purchase-links/index.ts`
+- 검증: `npx tsc --noEmit` · `npx expo lint` · `npx expo-doctor` · `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts supabase/tests/purchase_run_record_test.ts supabase/tests/purchase_link_result_test.ts supabase/tests/source_link_kind_test.ts` · `deno test --no-lock supabase/tests/session_vault_test.ts supabase/tests/support_mail_test.ts`(약 30초, `node_modules` 필요) · `deno check --no-lock supabase/functions/find-purchase-links/index.ts`
 - runtimeVersion 확인: `npx expo-updates runtimeversion:resolve --platform ios`(`APP_VARIANT`가 없는 셸에서). 원인 찾기는 `npx expo-updates fingerprint:generate --platform ios --debug`.
 - 개발 서버: `npx expo start --tunnel`(이 환경은 LAN 접속이 안 된다). 개발용 앱으로 접속: `$env:APP_VARIANT='development'; npx expo start --dev-client --tunnel --scheme wishshot-dev` (PowerShell) — `APP_VARIANT`가 없으면 공유 시트로 받은 사진을 인식하지 못하고, `--scheme`이 없으면 QR이 스토어 앱도 가진 기본 scheme을 쓴다.
 - **사람이 실행하는 것**(Apple 인증·비밀 값·운영 DB): EAS 빌드·제출, `eas update`(OTA), Edge Function 배포·시크릿 등록, 마이그레이션 적용, 소스맵 업로드, 정답셋 측정. 에이전트는 명령을 안내만 하고 키를 다루지 않는다.
@@ -196,6 +198,7 @@ tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
 
 - **쿼리는 `src/lib/queries/`에 모아둔다.** `categories`(목록/생성/이름 변경/삭제), `items`(전체·카테고리별·태그별 목록, 전체 태그, 단건, 생성, 수정 `updateItem`, 카테고리 이동 `moveItemCategory`, 일괄 이동·삭제 `moveItems`·`deleteItems`, 삭제, 중복 조회, 빈 링크에만 붙이기 `setSourceLinkIfEmpty`), `storage`(업로드/signed URL/삭제), `auth`(`getCurrentUserId`·`getInquiryUserId`, `signOut`·`signInAnonymouslyIfNeeded`·흉내는 `__DEV__`만), `account`(로그인·로그인 없이 시작·합치기·계정 정보·닉네임·로그아웃·계정 삭제·첫 화면 상태·반시트 1회 — 함수·결과 종류는 지시서 설계 2가 정본, 화면은 결과 `kind`마다 처리), `edge`(계정 Edge Function 호출), `errors`(`DuplicateItemError`·`DuplicateCategoryError`), `analysisLogs`(분석 로그 기록 — 실패는 삼켜 저장을 막지 않음), `parse`(`parseScreenshotText(text, image?)` — 정제 함수 호출), `purchaseLinks`(`findPurchaseLink` — 실패·한도·시간 초과는 던지지 않고 `link: null`과 원인 `result`, https 링크만 받음). 화면·훅은 `@/lib/queries`에서 가져다 쓴다.
 - **편집·이동의 중복 판정.** `updateItem`은 `normalizeName`을 재계산하고, 편집으로 **다른 아이템**과 정규화명이 겹치면 23505 → `DuplicateItemError`로 변환해 화면이 **차단·안내**한다(덮어쓰기 없음). `moveItemCategory`는 `category_id`만 바꿔(정규화명 불변) 중복 위험이 없다. 카테고리 생성/이름 변경 중복은 `DuplicateCategoryError`('같은 이름의 카테고리가 있습니다.')로 변환한다(원본 메시지는 콘솔).
+- **링크 종류 기록.** `source_link`를 저장하는 `createItem`·`updateItem`은 `linkKind`(`decideLinkKind`로 정함)를 함께 받아, 저장에 성공하면 기기에 종류를 기록한다. 위시 삭제·로그아웃·계정 삭제 때 지운다. 링크는 `openSourceLink`로만 연다. 규칙은 tracking-plan의 `source_link_opened`.
 - **빈 카테고리 표시.** 카테고리 탭은 개수 0인 카테고리도 노출한다(삭제 여부를 사용자가 알아차리도록). 대신 이동·편집·삭제로 카테고리가 비면 `promptDeleteIfCategoryEmpty`로 삭제/유지를 묻는다.
 - **OCR/정제는 데이터 레이어·훅 경유.** 화면은 OCR 엔진을 `@/lib/ocr`로, 상태 흐름을 `useAnalysis`로만 다룬다. `analysis_logs`는 **쓰기만** 한다. `status`는 `ocr_empty`/`parsed`/`parse_failed`/`low_confidence` 4종. `parsed`에는 **AI 원본 정제값**을 남긴다(실제 저장값은 `items` — AI 정확도 평가용 로그이기 때문). **위시를 지우면** 외래 키가 `item_id`를 비울 때 트리거(`0006`, `ops.clear_analysis_log_content`)가 그 로그의 `raw_text`·`parsed`를 비우고 상태·시각과 분석 경로 표시(`parsed.source`)만 남긴다. 개발자 계정(`ops.internal_users`)은 건너뛴다(정답셋·재현 사례용) — 측정 기록이 필요하면 개발자 uid가 목록에 있는지 먼저 확인한다.
 - **RLS가 최종 방어선.** 세 테이블 모두 `user_id = (select auth.uid())`로 SELECT/INSERT/UPDATE/DELETE 강제. `anon`은 권한 없음. API 롤(anon·authenticated·service_role)엔 CRUD 외 테이블 권한(TRUNCATE·REFERENCES·TRIGGER·MAINTAIN)이 없다(`0006` — 새 public 테이블에도 자동으로 붙지 않음). 검증 쿼리는 `supabase/tests/rls.sql`, 권한·정책 전체 점검은 `supabase/tests/audit.sql`.

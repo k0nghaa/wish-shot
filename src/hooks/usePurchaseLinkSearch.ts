@@ -120,7 +120,7 @@ export function attachLinkAfterSave(
       if (!link || Date.now() - savedAt > ATTACH_WINDOW_MS) return;
       let attached = false;
       try {
-        attached = await setSourceLinkIfEmpty(item.itemId, link.url);
+        attached = await setSourceLinkIfEmpty(item.itemId, link);
       } catch (e) {
         if (__DEV__) console.warn('[WishShot/purchaseLink] 저장 뒤 붙이기 실패', e);
         return;

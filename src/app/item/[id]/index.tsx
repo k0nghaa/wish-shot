@@ -6,7 +6,6 @@ import {
   ActionSheetIOS,
   ActivityIndicator,
   Alert,
-  Linking,
   Modal,
   StatusBar,
   StyleSheet,
@@ -39,6 +38,7 @@ import {
   type Category,
   type Item,
 } from '@/lib/queries';
+import { openSourceLink } from '@/lib/sourceLink';
 
 // 좌우 스와이프(이전/다음)의 대상 목록을 상세가 알도록 진입부가 넘기는 컨텍스트.
 type Ctx = 'all' | 'cat' | 'uncat' | 'tag';
@@ -140,7 +140,7 @@ export default function ItemDetailScreen() {
 
   function openLink() {
     if (!current?.source_link) return;
-    Linking.openURL(current.source_link).catch(() => Alert.alert('링크 열기 실패', '링크를 열지 못했습니다.'));
+    openSourceLink(current.id, current.source_link).catch(() => Alert.alert('링크 열기 실패', '링크를 열지 못했습니다.'));
   }
 
   function handleMore() {
