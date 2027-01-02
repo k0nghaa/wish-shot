@@ -266,6 +266,10 @@ export type Database = {
         Args: { p_run: Json; p_user_id: string }
         Returns: undefined
       }
+      record_purchase_link_run_error: {
+        Args: { p_created_at: string; p_error_code: string; p_user_id: string }
+        Returns: undefined
+      }
       resolve_posthog_delete_retry: {
         Args: { p_distinct_id: string; p_done: boolean }
         Returns: undefined
