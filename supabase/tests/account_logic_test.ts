@@ -274,6 +274,7 @@ const TABLE: { key: string; signOut: boolean; deleteAccount: boolean }[] = [
   { key: 'wishshot.regionNoticeShown', signOut: false, deleteAccount: true },
   { key: 'wishshot.notifications', signOut: true, deleteAccount: true },
   { key: 'wishshot.signedurl.abc/def.jpg', signOut: true, deleteAccount: true },
+  { key: 'wishshot.linkKind.33333333-3333-4333-8333-333333333333', signOut: true, deleteAccount: true },
   { key: 'sb-abcd-auth-token', signOut: true, deleteAccount: true },
   { key: 'sb-abcd-auth-token-code-verifier', signOut: true, deleteAccount: true },
 ];
