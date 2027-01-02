@@ -36,7 +36,7 @@ WishShot(위시샷)은 스크린샷으로 저장한 관심 제품을 카테고�
 - **AI로 보내는 데이터 (개인정보 원칙 — 방침과 맞물림)**: 정제엔 **OCR 텍스트와 사용자 카테고리 이름만** 보낸다. 이미지는 텍스트가 부족하거나 사용자가 "제품 영역으로 분석"을 누를 때, **사용자가 고른 제품 영역 크롭만 '분석'을 누를 때** 보낸다(통이미지·자동 전송 없음, 서버 미저장·미로깅). 구매처 찾기엔 **제품명·브랜드·입구 채널만** 보낸다(OCR 원문·이미지 없음). 보내는 범위를 넓히려면 방침부터 고친다.
 - **AI 정제 `parse-screenshot-text`**: Claude Haiku(`claude-haiku-4-5`) + 구조화 출력 → `{productName, price, brand, confidence, suggestedCategory}`. 카테고리 이름 목록을 받으면 그중 하나만 추천하고, 목록 밖 값은 서버·앱 모두 무시한다. 모델·스키마·프롬프트는 `prompt.ts` 한 곳. 입력 상한을 넘으면 LLM을 부르지 않고 `400`, 요청 한도(사용자·전체)를 넘으면 `429` — 앱은 다른 실패와 같은 수동 입력 경로. 한도 카운터 오류는 호출을 허용하되(fail-open) 카운터 응답이 3초를 넘기면 거절한다(요청을 몰아쳐 한도를 우회하는 것 방지). 실패 원인은 `ops.parse_failures`에 내용 없이 남긴다. 가격 원칙: 원화 금액만, 애매하면 null(틀린 값보다 빈칸), 정가 우선 — 중고거래 매물은 판매자 등록가.
 - **구매처 링크 찾기 `find-purchase-links`**: 등록 폼에서 제품명이 채워지고 링크 칸이 비면 부른다. 입구 채널(캡처에 보인 판매처 도메인 또는 몰)은 기기에서 판별한다(`src/lib/purchaseChannel.ts`). 서버는 카페24 사이트 안 검색 → Claude Haiku 5.5(`claude-haiku-5-5`) 웹 검색 순으로 찾고, **주소는 서버가 모은 후보에서만 꺼낸다**(모델은 번호만 고름). **Google Web Risk 대조와 접속 확인을 통과한 링크만** 넣는다(키 없음·조회 실패면 비움). 전용 한도 카운터 오류는 **거절**한다(fail-closed — 웹 검색 비용이 커서 정제 함수와 다르다). 한도를 통과한 요청마다 실행 기록 1행(`0010` — 채널·찾은 링크 도메인·결과·비용·시간, 사용자 id·제품명·전체 URL 없음)을 응답 뒤에 남기고, 저장에 실패하면 오류 코드·시각·개발자 호출 여부만 따로 남긴다(`0011`). 저장 뒤 도착한 링크는 **링크가 비어 있을 때만** 붙이고(`setSourceLinkIfEmpty`) 기기 안 알림으로 알린다(서버 미전송). 네이버 검색 API는 약관(AI 입력·처리 금지) 때문에 쓰지 않는다.
-- **계측(PostHog)**: 모든 수집은 `src/lib/analytics.ts` 경유(이벤트명·속성을 타입으로 강제, 화면에서 직접 import는 eslint `no-restricted-imports`로 금지). 속성은 enum·boolean·수치만 — **사용자 콘텐츠(사진·OCR 원문·상품명·URL 등) 절대 미수집**(`app_error`도 에러 클래스명만). IP로 추정한 위치는 끈다(SDK `disableGeoip` + 프로젝트 GeoIP 변환 끔 — IP 버리기만으론 안 꺼진다). 키가 없으면 전부 no-op, `__DEV__`는 기본 옵트아웃. 이벤트 정본은 tracking-plan.
+- **계측(PostHog)**: 모든 수집은 `src/lib/analytics.ts` 경유(이벤트명·속성을 타입으로 강제, 화면에서 직접 import는 eslint `no-restricted-imports`로 금지). 속성은 enum·boolean·수치만(예외: 링크 찾기 시작·결과 이벤트의 `search_id` — 찾기마다 새로 만드는 임의 ID, 이 두 이벤트에만 쓰고 wish-shot 서버로 보내거나 저장하지 않음) — **사용자 콘텐츠(사진·OCR 원문·상품명·URL 등) 절대 미수집**(`app_error`도 에러 클래스명만). IP로 추정한 위치는 끈다(SDK `disableGeoip` + 프로젝트 GeoIP 변환 끔 — IP 버리기만으론 안 꺼진다). 키가 없으면 전부 no-op, `__DEV__`는 기본 옵트아웃. 이벤트 정본은 tracking-plan.
 - **오류·크래시(Sentry)**: `@sentry/react-native` 7.11(sentry-cocoa 8.58). 모든 호출은 `src/lib/monitoring.ts` 경유(eslint 강제). **오류·크래시만** 수집한다 — `tracesSampleRate`·리플레이 비율 키는 0이어도 통합을 켜므로 아예 넣지 않는다. **사용자 내용 제외**: 콘솔·네트워크 요청 기록은 버린다(방침 §5가 요청 주소를 수집 항목으로 두지 않음 — 켜려면 방침 먼저), 그 밖 URL·메시지의 값·UUID는 가리고 `extra`는 지우며, 네이티브 자동 기록(네트워크 URL·화면 제목)은 끈다(`enableNetworkBreadcrumbs`·`enableAutoBreadcrumbTracking: false` — 네이티브 크래시엔 JS 필터가 안 걸림). 거르기에 실패하면 버린다. `setUser` 금지(설치별 무작위 ID만), IP 미저장. DSN이 없으면 no-op, `__DEV__`는 기본 비활성. `_layout.tsx` 최상단에서 초기화해 전역 핸들러 순서가 PostHog `app_error` → Sentry → RN 기본이 된다. RN 0.86은 렌더 오류를 전역 핸들러에 보내지 않으므로 `wrapRoot`의 루트 경계가 받는다.
 - **빌드·출시**: Windows PC에서 EAS 클라우드 빌드. 개발용 앱(`WishShot Dev`, `APP_VARIANT=development`)으로 확인 → production 빌드 → `eas submit`으로 App Store Connect 업로드 → 심사 제출(TestFlight 테스트 단계 없음). JS만 바뀐 수정은 `eas update`(OTA)로 낸다. 명령·순서는 개발 가이드.
 
@@ -86,7 +86,7 @@ src/
     Onboarding/               # 첫 실행 온보딩: 카드 3장(CardMock 모션) → 탭바 코치마크 → 등록 폼 코치마크. 플래그 wishshot.onboardingShown
   hooks/
     useAnalysis.ts            # 분석 상태 머신: idle → imageReceived → ocrRunning → (parsing | regionSelect → imageParsing) → filled → submitted, 실패는 error
-    usePurchaseLinkSearch.ts  # 구매처 링크 찾기 호출·결과 보관, 저장 뒤 3분 안에 도착하면 빈 링크에만 붙임
+    usePurchaseLinkSearch.ts  # 구매처 링크 찾기 호출·결과 보관, 저장 뒤 3분 안에 도착하면 빈 링크에만 붙임. 찾기 1건마다 시작·결과 이벤트 1회씩
     useItemSelection.ts       # 다중 선택·일괄 이동·삭제
     useNotifications.ts       # 기기 안 알림 저장소 구독(탭 배지·타일 상태·알림 목록)
     useUpdateOnForeground.ts  # 웜스타트에 새 OTA를 받아 다시 시작(안전한 화면에서만, '업데이트 중' 화면 = UpdatingOverlay)
@@ -107,6 +107,7 @@ src/
     imageResize.ts            # 저장용 압축(긴 변 1600px q0.8)·썸네일(400px q0.6)
     photoLibrary.ts           # 최근 사진 가져오기·앨범 원본 삭제(expo-media-library/legacy)
     purchaseChannel.ts        # 입구 채널 판별(순수 함수 — Deno 테스트가 import)
+    purchaseLinkResult.ts     # 링크 찾기 시간 제한·결과 판정·중복 방지와 시작·결과 이벤트 흐름(startLinkSearch)(import 없음 — Deno 테스트가 import)
     shareIntent.ts            # 공유 값 판정(순수 함수)
     notifications.ts          # 기기 안 알림 저장소(AsyncStorage, 서버 미전송) + 링크 찾는 중인 위시(메모리)
     snackbar.ts               # 스낵바 대기열(화면 밖에서도 호출)
@@ -154,7 +155,7 @@ tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
 
 전체 명령과 순서는 [개발 가이드](docs/development.md). 여기엔 에이전트가 직접 쓰는 것과 지킬 점만 둔다.
 
-- 검증: `npx tsc --noEmit` · `npx expo lint` · `npx expo-doctor` · `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts supabase/tests/purchase_run_record_test.ts` · `deno test --no-lock supabase/tests/session_vault_test.ts supabase/tests/support_mail_test.ts`(약 30초, `node_modules` 필요) · `deno check --no-lock supabase/functions/find-purchase-links/index.ts`
+- 검증: `npx tsc --noEmit` · `npx expo lint` · `npx expo-doctor` · `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts supabase/tests/purchase_run_record_test.ts supabase/tests/purchase_link_result_test.ts` · `deno test --no-lock supabase/tests/session_vault_test.ts supabase/tests/support_mail_test.ts`(약 30초, `node_modules` 필요) · `deno check --no-lock supabase/functions/find-purchase-links/index.ts`
 - runtimeVersion 확인: `npx expo-updates runtimeversion:resolve --platform ios`(`APP_VARIANT`가 없는 셸에서). 원인 찾기는 `npx expo-updates fingerprint:generate --platform ios --debug`.
 - 개발 서버: `npx expo start --tunnel`(이 환경은 LAN 접속이 안 된다). 개발용 앱으로 접속: `$env:APP_VARIANT='development'; npx expo start --dev-client --tunnel --scheme wishshot-dev` (PowerShell) — `APP_VARIANT`가 없으면 공유 시트로 받은 사진을 인식하지 못하고, `--scheme`이 없으면 QR이 스토어 앱도 가진 기본 scheme을 쓴다.
 - **사람이 실행하는 것**(Apple 인증·비밀 값·운영 DB): EAS 빌드·제출, `eas update`(OTA), Edge Function 배포·시크릿 등록, 마이그레이션 적용, 소스맵 업로드, 정답셋 측정. 에이전트는 명령을 안내만 하고 키를 다루지 않는다.
@@ -193,7 +194,7 @@ tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
 
 ## 데이터 레이어 · Supabase 접근
 
-- **쿼리는 `src/lib/queries/`에 모아둔다.** `categories`(목록/생성/이름 변경/삭제), `items`(전체·카테고리별·태그별 목록, 전체 태그, 단건, 생성, 수정 `updateItem`, 카테고리 이동 `moveItemCategory`, 일괄 이동·삭제 `moveItems`·`deleteItems`, 삭제, 중복 조회, 빈 링크에만 붙이기 `setSourceLinkIfEmpty`), `storage`(업로드/signed URL/삭제), `auth`(`getCurrentUserId`·`getInquiryUserId`, `signOut`·`signInAnonymouslyIfNeeded`·흉내는 `__DEV__`만), `account`(로그인·로그인 없이 시작·합치기·계정 정보·닉네임·로그아웃·계정 삭제·첫 화면 상태·반시트 1회 — 함수·결과 종류는 지시서 설계 2가 정본, 화면은 결과 `kind`마다 처리), `edge`(계정 Edge Function 호출), `errors`(`DuplicateItemError`·`DuplicateCategoryError`), `analysisLogs`(분석 로그 기록 — 실패는 삼켜 저장을 막지 않음), `parse`(`parseScreenshotText(text, image?)` — 정제 함수 호출), `purchaseLinks`(`findPurchaseLink` — 실패·한도·시간 초과는 던지지 않고 null, https 링크만 받음). 화면·훅은 `@/lib/queries`에서 가져다 쓴다.
+- **쿼리는 `src/lib/queries/`에 모아둔다.** `categories`(목록/생성/이름 변경/삭제), `items`(전체·카테고리별·태그별 목록, 전체 태그, 단건, 생성, 수정 `updateItem`, 카테고리 이동 `moveItemCategory`, 일괄 이동·삭제 `moveItems`·`deleteItems`, 삭제, 중복 조회, 빈 링크에만 붙이기 `setSourceLinkIfEmpty`), `storage`(업로드/signed URL/삭제), `auth`(`getCurrentUserId`·`getInquiryUserId`, `signOut`·`signInAnonymouslyIfNeeded`·흉내는 `__DEV__`만), `account`(로그인·로그인 없이 시작·합치기·계정 정보·닉네임·로그아웃·계정 삭제·첫 화면 상태·반시트 1회 — 함수·결과 종류는 지시서 설계 2가 정본, 화면은 결과 `kind`마다 처리), `edge`(계정 Edge Function 호출), `errors`(`DuplicateItemError`·`DuplicateCategoryError`), `analysisLogs`(분석 로그 기록 — 실패는 삼켜 저장을 막지 않음), `parse`(`parseScreenshotText(text, image?)` — 정제 함수 호출), `purchaseLinks`(`findPurchaseLink` — 실패·한도·시간 초과는 던지지 않고 `link: null`과 원인 `result`, https 링크만 받음). 화면·훅은 `@/lib/queries`에서 가져다 쓴다.
 - **편집·이동의 중복 판정.** `updateItem`은 `normalizeName`을 재계산하고, 편집으로 **다른 아이템**과 정규화명이 겹치면 23505 → `DuplicateItemError`로 변환해 화면이 **차단·안내**한다(덮어쓰기 없음). `moveItemCategory`는 `category_id`만 바꿔(정규화명 불변) 중복 위험이 없다. 카테고리 생성/이름 변경 중복은 `DuplicateCategoryError`('같은 이름의 카테고리가 있습니다.')로 변환한다(원본 메시지는 콘솔).
 - **빈 카테고리 표시.** 카테고리 탭은 개수 0인 카테고리도 노출한다(삭제 여부를 사용자가 알아차리도록). 대신 이동·편집·삭제로 카테고리가 비면 `promptDeleteIfCategoryEmpty`로 삭제/유지를 묻는다.
 - **OCR/정제는 데이터 레이어·훅 경유.** 화면은 OCR 엔진을 `@/lib/ocr`로, 상태 흐름을 `useAnalysis`로만 다룬다. `analysis_logs`는 **쓰기만** 한다. `status`는 `ocr_empty`/`parsed`/`parse_failed`/`low_confidence` 4종. `parsed`에는 **AI 원본 정제값**을 남긴다(실제 저장값은 `items` — AI 정확도 평가용 로그이기 때문). **위시를 지우면** 외래 키가 `item_id`를 비울 때 트리거(`0006`, `ops.clear_analysis_log_content`)가 그 로그의 `raw_text`·`parsed`를 비우고 상태·시각과 분석 경로 표시(`parsed.source`)만 남긴다. 개발자 계정(`ops.internal_users`)은 건너뛴다(정답셋·재현 사례용) — 측정 기록이 필요하면 개발자 uid가 목록에 있는지 먼저 확인한다.

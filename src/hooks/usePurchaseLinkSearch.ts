@@ -1,13 +1,12 @@
+import { uuid } from 'expo-modules-core';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
+import { capture } from '@/lib/analytics';
 import { detectPurchaseChannel } from '@/lib/purchaseChannel';
+import { startLinkSearch, type LinkSearch } from '@/lib/purchaseLinkResult';
 import { findPurchaseLink, setSourceLinkIfEmpty, type PurchaseLink } from '@/lib/queries';
 
-/** 진행 중(또는 끝난) 링크 찾기 한 건. promise 는 throw 하지 않는다(실패 = null). */
-export interface LinkSearch {
-  key: string;
-  promise: Promise<PurchaseLink | null>;
-}
+export type { LinkSearch } from '@/lib/purchaseLinkResult';
 
 /** 저장 뒤 이 시간이 지나 도착한 결과는 붙이지 않는다(다른 화면에서 뒤늦게 안내가 뜨지 않게 — 놓친 것으로 본다). */
 const ATTACH_WINDOW_MS = 3 * 60_000;
@@ -24,6 +23,8 @@ const ATTACH_WINDOW_MS = 3 * 60_000;
  *   `notFound`: 현재 조합을 찾아 봤는데 링크가 없음(결과 없음·실패·한도·시간 초과 — 링크 칸 자리표시용).
  * - `takeForHandOff()`: 저장 직전에 부른다 — 현재 조합의 찾기를 돌려준다(저장 뒤 이어 받기용).
  *   화면 상태가 바뀌기 전(markSubmitted 전)에 잡아 둬야 한다.
+ * - `markSaved()`: 저장에 성공한 직후 부른다 — 그 뒤에 끝난 찾기를 계측에서 '저장 뒤 도착'으로 센다.
+ * - 계측: 찾기를 시작할 때와 끝날 때 한 번씩 보낸다. 폼을 닫거나 링크를 직접 입력해도 요청은 계속되므로 실제 결과를 남긴다.
  */
 export function usePurchaseLinkSearch(input: {
   enabled: boolean;
@@ -43,6 +44,7 @@ export function usePurchaseLinkSearch(input: {
   const [results, setResults] = useState<Record<string, PurchaseLink | null>>({});
   const searchesRef = useRef(new Map<string, LinkSearch>());
   const currentKeyRef = useRef<string | null>(currentKey);
+  const savedRef = useRef(false); // 이 폼의 위시를 저장했는지(계측용)
 
   useEffect(() => {
     currentKeyRef.current = currentKey;
@@ -50,10 +52,19 @@ export function usePurchaseLinkSearch(input: {
 
   useEffect(() => {
     if (!currentKey || !productName) return;
-    if (searchesRef.current.has(currentKey)) return; // 같은 조합은 다시 부르지 않는다
-    if (blockNewRef.current) return;
-    const search: LinkSearch = { key: currentKey, promise: findPurchaseLink(productName, brand, channel) };
-    searchesRef.current.set(currentKey, search);
+    // 중복 방지·계측은 startLinkSearch 가 맡는다(이미 찾은 조합이거나 막혀 있으면 null).
+    const search = startLinkSearch(searchesRef.current, currentKey, channel, {
+      find: () => findPurchaseLink(productName, brand, channel),
+      capture,
+      newId: () => uuid.v4(),
+      now: () => Date.now(),
+      isBlocked: () => blockNewRef.current,
+      isSaved: () => savedRef.current,
+      onIdError: (e) => {
+        if (__DEV__) console.warn('[WishShot/purchaseLink] search_id 생성 실패', e);
+      },
+    });
+    if (!search) return;
     void search.promise.then((link) => {
       setResults((prev) => ({ ...prev, [search.key]: link }));
     });
@@ -71,7 +82,11 @@ export function usePurchaseLinkSearch(input: {
     return key ? (searchesRef.current.get(key) ?? null) : null;
   }
 
-  return { link, searching, notFound, takeForHandOff };
+  function markSaved() {
+    savedRef.current = true;
+  }
+
+  return { link, searching, notFound, takeForHandOff, markSaved };
 }
 
 /** 저장 뒤 링크를 붙일 위시(알림에 제품명을 쓴다). */
