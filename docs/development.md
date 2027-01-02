@@ -57,6 +57,7 @@ $env:APP_VARIANT='development'; npx expo start --dev-client --tunnel --scheme wi
 | `npx expo lint` | ESLint |
 | `npx expo-doctor` | 설정·의존성 정합성 점검(패치 미스매치가 나와도 `expo install --fix`는 하지 않음) |
 | `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts` | 구매처 함수 순수 로직 + 앱 입구 채널 판별 단위 시험(네트워크·키 없음) |
+| `deno test --no-lock supabase/tests/purchase_run_record_test.ts` | 구매처 함수의 실행 기록 저장·저장 실패 이유 저장 시험(배포 함수를 가짜 통신에 연결, `node_modules` 필요) |
 | `deno test --no-lock supabase/tests/session_vault_test.ts supabase/tests/support_mail_test.ts` | 세션 저장 어댑터 + 문의 메일 주소 시험(약 30초, `node_modules` 필요 — 설치된 supabase-js를 가짜 서버·가짜 저장소에 연결). 끝에 `-- --baseline`을 붙이면 고치기 전 동작으로 같은 사례를 돌려 실패를 보인다 |
 | `deno test --no-lock --allow-read supabase/tests/*_test.ts` | Deno 시험 전부(계정 서버 함수·계정 판단 규칙·계측 이벤트 대조 포함). `analytics_events_test.ts`가 지시서와 `analytics.ts`를 읽어 `--allow-read`가 필요하다 |
 | `deno check --no-lock supabase/functions/<함수>/index.ts` | Edge Function 타입 검사(`find-purchase-links`·`check-signup`·`merge-anonymous`·`delete-account`) |
@@ -174,6 +175,7 @@ npx --package=@sentry/react-native sentry-expo-upload-sourcemaps dist
 | `0008_profiles.sql` | 로그인 계정의 닉네임(`profiles`, 본인 행 읽기만)과 닉네임 DB 함수 `ensure_profile`·`check_nickname`·`set_nickname`(authenticated 실행) |
 | `0009_account_server.sql` | 계정 서버 함수용 DB 부품(service_role 전용): 가입 확인 조회, 실패 기록에서 사용자 id 떼기, 탈퇴 사유 표 2개, PostHog 삭제 재시도 표, 삭제 진행 상태, 삭제 마무리 함수, 주간 정리 잡(`purge-deletion-reason-texts` — 3년 지난 '기타' 글 등) |
 | `0010_purchase_link_runs.sql` | 구매처 링크 찾기 실행 기록(`ops.purchase_link_runs` — 한도를 통과한 요청 1건 = 1행, 채널·찾은 링크 도메인·결과·비용·단계별 시간, 사용자 id 없음)과 저장 함수 `record_purchase_link_run`(service_role 전용) |
+| `0011_purchase_link_run_errors.sql` | 실행 기록(`0010`)을 저장하지 못한 이유(`ops.purchase_link_run_errors` — 오류 코드·요청 시각·개발자 호출 여부만)와 저장 함수 `record_purchase_link_run_error`(service_role 전용) |
 
 운영 DB 하나로 시험하므로 `0005`부터 되돌리는 SQL을 `supabase/rollback/`에 함께 둡니다.
 
@@ -181,7 +183,7 @@ npx --package=@sentry/react-native sentry-expo-upload-sourcemaps dist
 
 ```bash
 # 방법 A: 대시보드 SQL Editor 에 파일을 번호순으로 하나씩 붙여넣고 Run (링크 불필요, 권장)
-#        각 파일 상단의 적용 안내를 먼저 읽는다(0002 는 pg_cron 확장, 0007·0010 은 함수 배포 전에 적용 — 0010 은 개인정보처리방침 게시 뒤)
+#        각 파일 상단의 적용 안내를 먼저 읽는다(0002 는 pg_cron 확장, 0007·0010·0011 은 함수 배포 전에 적용 — 0010 은 개인정보처리방침 게시 뒤)
 # 방법 B: CLI
 npx supabase@2.121.0 link --project-ref vcvzuiyxcmvrkxscgvwp   # DB 비밀번호 입력
 npx supabase@2.121.0 db push
@@ -355,7 +357,7 @@ npx supabase@2.121.0 secrets set PARSE_LIMIT_USER_HOURLY=30 PARSE_LIMIT_USER_DAI
 5. 상품 페이지가 없으면 확인된 몰 검색 주소(지금은 쿠팡·무신사·29CM·오늘의집 — 검색어에서 상품명의 대괄호 홍보 표기는 뗌)나 상품이 검색된 카페24 사이트의 검색 결과 링크(`kind: 'search'`)를 넣습니다. 사용자에게는 같은 '연결된 링크'라 폼에서 상품 링크와 따로 안내하지 않습니다. 링크를 못 찾으면 링크 칸에 "링크를 직접 입력하세요"를 보입니다.
 6. 결과가 오기 전에 저장하면, 저장 뒤 3분 안에 도착한 링크를 **링크가 비어 있을 때만** 붙이고 흐름을 끊지 않게 알립니다 — 3초 스낵바([보기]), 알림 탭 배지·기록, 타일 좌상단 와인색 점(기기 안에만 저장). 찾는 동안 그 위시 타일은 약간 흐리고, 못 찾으면 흐림만 사라집니다. 앱 쪽 호출은 90초가 지나면 조용히 빈칸으로 둡니다.
 
-**배포** (`0007`·`0010`을 먼저 적용 — 한도 없이 배포하지 않습니다. 키는 함수 시크릿에만):
+**배포** (`0007`·`0010`·`0011`을 먼저 적용 — 한도 없이 배포하지 않습니다. 키는 함수 시크릿에만):
 
 ```bash
 npx supabase@2.121.0 secrets set WEB_RISK_API_KEY=...          # Google Cloud Web Risk API 키(없으면 링크를 항상 비움)
@@ -365,12 +367,14 @@ npx supabase@2.121.0 secrets set PURCHASE_LIMIT_USER_HOURLY=10 PURCHASE_LIMIT_US
 ```
 
 - 이름 없이 `functions deploy`를 하면 이 폴더의 함수가 전부 올라갑니다.
-- 단위 시험(네트워크·키 없음): `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts`(앱 입구 채널 판별 포함). 타입 검사: `deno check --no-lock supabase/functions/find-purchase-links/index.ts`.
+- 단위 시험(네트워크·키 없음): `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts`(앱 입구 채널 판별 포함), 실행 기록 저장은 `supabase/tests/purchase_run_record_test.ts`. 타입 검사: `deno check --no-lock supabase/functions/find-purchase-links/index.ts`.
 - 한도 권한·동작 검증 SQL: `supabase/tests/purchase_link_quota.sql`(SQL Editor, rollback)
 - 실패 원인은 `ops.purchase_link_failures`에 남습니다(사용자·한국 날짜·사유·횟수 — 내용 없음).
-- **실행 기록**(`0010`): 한도를 통과한 요청마다 `ops.purchase_link_runs`에 1행 — 입구 채널(사전의 몰 id 또는 캡처 도메인)·찾은 링크의 도메인·링크 종류·후보 수·고르기 결과·종료 사유·도구 오류·안전 확인 결과(시도 순서대로)·검색 횟수·토큰·단계별 소요 시간·로직 버전. 사용자 id·제품명·브랜드·전체 URL은 넣지 않고, 개발자 호출(`ops.internal_users`)만 표시합니다. 응답을 보낸 뒤 저장하고(`EdgeRuntime.waitUntil`) 실패하면 함수 로그에 `purchase_run_record_error`만 남깁니다. 찾기 흐름·몰 사전·프롬프트·모델을 바꿔 결과가 달라질 수 있으면 `prompt.ts`의 `LOGIC_VERSION`을 올립니다.
+- **실행 기록**(`0010`): 한도를 통과한 요청마다 `ops.purchase_link_runs`에 1행 — 입구 채널(사전의 몰 id 또는 캡처 도메인)·찾은 링크의 도메인·링크 종류·후보 수·고르기 결과·종료 사유·도구 오류·안전 확인 결과(시도 순서대로)·검색 횟수·토큰·단계별 소요 시간·로직 버전. 사용자 id·제품명·브랜드·전체 URL은 넣지 않고, 개발자 호출(`ops.internal_users`)만 표시합니다. 응답을 보낸 뒤 저장하고(`EdgeRuntime.waitUntil`) 실패하면 아래 저장 실패 이유를 남깁니다. 찾기 흐름·몰 사전·프롬프트·모델을 바꿔 결과가 달라질 수 있으면 `prompt.ts`의 `LOGIC_VERSION`을 올립니다.
   - 배포 순서(사람): 개인정보처리방침(1·7절) `main` 머지로 게시·노션 동기화 → `0010` 적용 → `supabase/tests/purchase_link_runs.sql` 블록 1·2 → 타입 재생성 → `find-purchase-links` 배포. 되돌리기: `supabase/rollback/0010_purchase_link_runs_down.sql`.
-  - 조회: 같은 파일의 §1(한도 카운터와 행 수 비교 — 누락)·§2(채널별 성공률·시간·요청당 비용)·§3(못 찾은 이유)·§4(사전에 없는 판매처)·§5(찾은 링크 도메인)·§6(단계별 시간)·§7(종료 사유·도구 오류·확인 결과). 앱이 먼저 시간 초과(90초)했거나 요청이 서버에 닿지 않은 경우는 이 기록으로 알 수 없습니다.
+  - 조회: 같은 파일의 §1(한도 카운터와 행 수 비교 — 누락 수와 저장 실패 이유)·§2(채널별 성공률·시간·요청당 비용)·§3(못 찾은 이유)·§4(사전에 없는 판매처)·§5(찾은 링크 도메인)·§6(단계별 시간)·§7(종료 사유·도구 오류·확인 결과)·§8(저장 실패 이유). 앱이 먼저 시간 초과(90초)했거나 요청이 서버에 닿지 않은 경우는 이 기록으로 알 수 없습니다.
+- **저장 실패 이유**(`0011`): 실행 기록 저장에 실패하면 오류 코드(Postgres·PostgREST 코드, `http_N`, `timeout`, `network` 등)·요청 시각·개발자 호출 여부만 `ops.purchase_link_run_errors`에 한 번 저장합니다. 함수 로그에는 `purchase_run_record_error`가 남고, 이유 저장도 실패하면 `purchase_run_error_record_error`가 더 남습니다. 어느 쪽도 다시 시도하지 않고 응답은 바뀌지 않습니다. 오류 메시지 원문은 저장도 로그도 하지 않습니다.
+  - 배포 순서(사람): 개인정보처리방침이 이 기록을 다루는지 확인(고치면 게시·노션 동기화) → `0011` 적용 → `supabase/tests/purchase_link_runs.sql` 블록 3·4 → 타입 재생성 → `find-purchase-links` 배포. 되돌리기: 이전 버전 함수 배포 → `supabase/rollback/0011_purchase_link_run_errors_down.sql`.
 - 후보를 확인할 시험 때만 `PURCHASE_DEBUG_LOG=1`로 후보 주소·제목을 함수 로그에 남기고, 시험 뒤 지웁니다.
 - 네이버 검색 API는 약관(AI 입력·처리 금지) 때문에 쓰지 않습니다.
 
