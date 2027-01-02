@@ -8,7 +8,7 @@ import { AccountSection } from '@/components/account/AccountSection';
 import { DevAccountTools } from '@/components/account/DevAccountTools';
 import { DisclosureRow, FormCard } from '@/components/FormField';
 import { resetOnboarding } from '@/components/Onboarding/onboardingStorage';
-import { PRIVACY_NOTICE } from '@/constants/privacy';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { colors, spacing } from '@/constants/theme';
 import { isAnalyticsAvailable, isCaptureEnabled, setCaptureEnabled } from '@/lib/analytics';
 import { isMonitoringEnabled, triggerNativeCrashForTest } from '@/lib/monitoring';
@@ -174,30 +174,13 @@ export default function SettingsScreen() {
     ]);
   }
 
-  // 맨 위 '계정' 영역(로그인·닉네임·로그아웃·계정 삭제) 아래에 개인정보 안내·지원을 둔다.
+  // 맨 위 '계정' 영역(로그인·닉네임·개인정보 보호·로그아웃·계정 삭제) 아래에 지원을 둔다.
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="뒤로">
-          <Text style={styles.back}>‹ 뒤로</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>설정</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <ScreenHeader title="설정" onBack={() => router.back()} />
 
       <ScrollView contentContainerStyle={styles.content}>
         <AccountSection />
-
-        <Text style={styles.sectionLabel}>개인정보 안내</Text>
-        <View style={styles.card}>
-          <Text style={styles.noticeTitle}>{PRIVACY_NOTICE.title}</Text>
-          {PRIVACY_NOTICE.sections.map((s) => (
-            <View key={s.heading} style={styles.noticeSection}>
-              <Text style={styles.noticeHeading}>{s.heading}</Text>
-              <Text style={styles.noticeBody}>{s.body}</Text>
-            </View>
-          ))}
-        </View>
 
         <Text style={styles.sectionLabel}>지원</Text>
         <FormCard>
@@ -304,17 +287,6 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.three,
-    paddingTop: spacing.two,
-    paddingBottom: spacing.two,
-  },
-  back: { fontSize: 16, color: colors.primary, width: 72 },
-  title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.textMain, textAlign: 'center' },
-  headerSpacer: { width: 72 },
   content: { padding: spacing.three, gap: spacing.two, paddingBottom: spacing.six },
   sectionLabel: {
     fontSize: 13,
@@ -323,18 +295,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.three,
     marginBottom: spacing.one,
   },
-  card: {
-    backgroundColor: colors.bgCard,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.silver,
-    padding: spacing.three,
-    gap: spacing.two,
-  },
-  noticeTitle: { fontSize: 15, fontWeight: '600', color: colors.textMain },
-  noticeSection: { gap: spacing.one },
-  noticeHeading: { fontSize: 14, fontWeight: '600', color: colors.textMain },
-  noticeBody: { fontSize: 14, color: colors.textSub, lineHeight: 21 },
   devSection: {
     marginTop: spacing.four,
     gap: spacing.two,

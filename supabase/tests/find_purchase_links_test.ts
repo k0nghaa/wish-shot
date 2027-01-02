@@ -3,6 +3,8 @@
 import {
   type Channel,
   type Harvest,
+  type RunInput,
+  buildRunRecord,
   cafe24SearchPage,
   cafe24SearchUrl,
   checkRedirect,
@@ -444,4 +446,94 @@ Deno.test('pickSummary·debugCandidates: 로그용 요약', () => {
 Deno.test('kstDate: 한국 날짜', () => {
   eq(kstDate(new Date('2026-11-09T14:59:59Z')), '2026-11-09');
   eq(kstDate(new Date('2026-11-09T15:00:00Z')), '2026-11-10', 'UTC 15시 = 한국 0시');
+});
+
+Deno.test('buildRunRecord: 실행 기록 1행(0010) — 내용 없이 채널·결과·비용·시간만', () => {
+  const base: RunInput = {
+    startedAt: new Date('2026-12-30T01:02:03.456Z'),
+    model: 'claude-haiku-5-5',
+    logicVersion: 1,
+    channel: { via: 'none' },
+    hasBrand: true,
+    link: null,
+    candidates: 0,
+    site: null,
+    pickResult: null,
+    searchStop: 'end_turn',
+    searchPaused: false,
+    pickStop: '-',
+    toolErrors: [],
+    verifySteps: [],
+    llmFailure: null,
+    usage: { searches: 2, inTokens: 1200, outTokens: 300 },
+    ms: { total: 8123.6, site: null, search: 7000.4, pick: null, verify: null },
+  };
+
+  // 채널 없음·못 찾음: 채널 키·링크 도메인 없음, '-' 는 null, 시간은 반올림
+  const none = buildRunRecord(base);
+  eq(none.created_at, '2026-12-30T01:02:03.456Z');
+  eq(none.channel, 'none');
+  eq(none.channel_key, null);
+  eq(none.in_mall_dict, false);
+  eq(none.link_kind, 'none');
+  eq(none.link_domain, null);
+  eq(none.pick_stop, null, "'-' 는 실행하지 않은 단계라 null");
+  eq(none.ms_total, 8124);
+  eq(none.ms_search, 7000);
+  eq(none.ms_pick, null);
+
+  // 캡처 도메인(사전에 없음) + 카페24 상품 링크: 링크 도메인은 www. 를 뗀다
+  const site = buildRunRecord({
+    ...base,
+    channel: { via: 'domain', domains: ['fix-it.kr'] },
+    link: { url: 'https://www.fix-it.kr/product/detail.html?product_no=1', domain: 'www.fix-it.kr', kind: 'site' },
+    candidates: 3,
+    site: 'cafe24_3',
+    searchStop: 'site',
+    pickResult: '1/site',
+    pickStop: 'end_turn',
+    verifySteps: ['ok_200'],
+    ms: { total: 1500, site: 400, search: null, pick: 900, verify: 200 },
+  });
+  eq(site.channel, 'domain');
+  eq(site.channel_key, 'fix-it.kr');
+  eq(site.in_mall_dict, false);
+  eq(site.link_kind, 'site');
+  eq(site.link_domain, 'fix-it.kr');
+  eq(site.verify_steps, ['ok_200']);
+  eq(site.ms_search, null);
+
+  // 몰 채널(사전 등록) + 상품 확인 실패 뒤 몰 검색 링크: 채널 키는 몰 id, 확인 결과는 순서대로 모두
+  const mall = buildRunRecord({
+    ...base,
+    channel: { via: 'mall', domains: ['coupang.com'], mall: 'coupang' },
+    link: { url: 'https://www.coupang.com/np/search?q=x', domain: 'www.coupang.com', kind: 'search', mall: 'coupang' },
+    verifySteps: ['status_404', 'search_ok_200'],
+  });
+  eq(mall.channel_key, 'coupang');
+  eq(mall.in_mall_dict, true);
+  eq(mall.link_kind, 'search');
+  eq(mall.link_domain, 'coupang.com');
+  eq(mall.verify_steps, ['status_404', 'search_ok_200']);
+
+  // 사전의 몰 도메인이 캡처에 보인 경우: 채널은 domain 이지만 사전 등록으로 센다
+  const mallDomain = buildRunRecord({ ...base, channel: { via: 'domain', domains: ['musinsa.com'], mall: 'musinsa' } });
+  eq(mallDomain.channel, 'domain');
+  eq(mallDomain.channel_key, 'musinsa');
+  eq(mallDomain.in_mall_dict, true);
+
+  // DB check 상한에 맞춰 자른다(넘으면 저장 전체가 실패하므로)
+  const long = buildRunRecord({
+    ...base,
+    site: 'x'.repeat(100),
+    toolErrors: Array.from({ length: 30 }, () => 'too_many_requests'),
+    verifySteps: ['a', 'b', 'c', 'd', 'e', 'f'],
+  });
+  eq(long.site_result?.length, 40);
+  eq(long.tool_errors.length, 20);
+  eq(long.verify_steps.length, 5);
+
+  // 내용(제품명·브랜드·전체 URL)은 기록에 들어가지 않는다
+  const text = JSON.stringify(site);
+  if (text.includes('product_no') || text.includes('https://')) throw new Error('전체 URL 이 기록에 들어감');
 });

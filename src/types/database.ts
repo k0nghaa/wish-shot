@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "17.1"
   }
   graphql_public: {
     Tables: {
@@ -50,6 +50,7 @@ export type Database = {
           status: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fail_reason?: string | null
@@ -87,6 +88,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -117,6 +119,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           brand?: string | null
           category_id?: string | null
@@ -165,6 +168,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           nickname: string
@@ -210,7 +214,7 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: undefined
       }
-      ensure_profile: { Args: never; Returns: Json }
+      ensure_profile: { Args: Record<PropertyKey, never>; Returns: Json }
       finalize_account_deletion: {
         Args: {
           p_posthog_pending: boolean
@@ -221,7 +225,10 @@ export type Database = {
         Returns: string
       }
       get_deletion_progress: { Args: { p_user_id: string }; Returns: boolean }
-      list_orphan_item_images: { Args: never; Returns: string[] }
+      list_orphan_item_images: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       list_posthog_delete_retries: {
         Args: { p_limit?: number }
         Returns: {
@@ -253,6 +260,14 @@ export type Database = {
           p_reason: string
           p_user_id: string
         }
+        Returns: undefined
+      }
+      record_purchase_link_run: {
+        Args: { p_run: Json; p_user_id: string }
+        Returns: undefined
+      }
+      record_purchase_link_run_error: {
+        Args: { p_created_at: string; p_error_code: string; p_user_id: string }
         Returns: undefined
       }
       resolve_posthog_delete_retry: {

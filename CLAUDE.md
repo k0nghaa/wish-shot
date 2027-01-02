@@ -2,7 +2,7 @@
 
 이 파일은 이 저장소에서 작업하는 Claude Code에게 제공하는 가이드입니다. 규칙·구조·원칙을 담고, 절차·명령·수치는 [`docs/development.md`](docs/development.md)(개발 가이드)가 정본입니다.
 
-> 상태: **1.1.0 출시(2026-11-11, App Store)** — 구매처 링크 찾기·탭 순서·알림·몰 검색 링크까지 반영. 운영 runtimeVersion은 1.1.0 빌드 값이라 이후 OTA(JS만 바꾼 배포)는 1.1.0 사용자에게만 간다. Apple·카카오 로그인은 1.2.0(스토어 빌드, Phase 22)으로 구현 중 — 이 문서의 인증·계정 설명은 그 브랜치 기준이다. 이 문서는 `dev`의 현재 상태를 반영한다.
+> 상태: **1.2.1 출시(2026-12-18, App Store)** — 1.2.0(2026-12-01)의 Apple·카카오 로그인·계정 삭제에, 앱을 켜거나 다시 열 때 OTA를 바로 적용하는 동작을 더했다. 운영 runtimeVersion은 1.2.1 빌드 값이라 이후 OTA(JS만 바꾼 배포)는 1.2.1 사용자에게만 간다. 이 문서는 `dev`의 현재 상태를 반영한다.
 
 ## 프로젝트 개요
 
@@ -35,7 +35,7 @@ WishShot(위시샷)은 스크린샷으로 저장한 관심 제품을 카테고�
 - **OCR**: 온디바이스 **Apple Vision** — 자작 로컬 모듈 `modules/expo-vision-ocr/`(ko-KR + en-US). `src/lib/ocr`의 `OcrEngine` 뒤에 캡슐화하고, Expo Go·시뮬레이터처럼 모듈이 없으면 `MockOcrEngine`. Google ML Kit 대신 Apple Vision을 쓴 이유: iOS 전용이라 ML Kit의 iOS CocoaPods/arm64 문제를 피하고, Expo SDK 57·New Architecture와 호환되는 RN용 ML Kit 래퍼를 확인하지 못했다.
 - **AI로 보내는 데이터 (개인정보 원칙 — 방침과 맞물림)**: 정제엔 **OCR 텍스트와 사용자 카테고리 이름만** 보낸다. 이미지는 텍스트가 부족하거나 사용자가 "제품 영역으로 분석"을 누를 때, **사용자가 고른 제품 영역 크롭만 '분석'을 누를 때** 보낸다(통이미지·자동 전송 없음, 서버 미저장·미로깅). 구매처 찾기엔 **제품명·브랜드·입구 채널만** 보낸다(OCR 원문·이미지 없음). 보내는 범위를 넓히려면 방침부터 고친다.
 - **AI 정제 `parse-screenshot-text`**: Claude Haiku(`claude-haiku-4-5`) + 구조화 출력 → `{productName, price, brand, confidence, suggestedCategory}`. 카테고리 이름 목록을 받으면 그중 하나만 추천하고, 목록 밖 값은 서버·앱 모두 무시한다. 모델·스키마·프롬프트는 `prompt.ts` 한 곳. 입력 상한을 넘으면 LLM을 부르지 않고 `400`, 요청 한도(사용자·전체)를 넘으면 `429` — 앱은 다른 실패와 같은 수동 입력 경로. 한도 카운터 오류는 호출을 허용하되(fail-open) 카운터 응답이 3초를 넘기면 거절한다(요청을 몰아쳐 한도를 우회하는 것 방지). 실패 원인은 `ops.parse_failures`에 내용 없이 남긴다. 가격 원칙: 원화 금액만, 애매하면 null(틀린 값보다 빈칸), 정가 우선 — 중고거래 매물은 판매자 등록가.
-- **구매처 링크 찾기 `find-purchase-links`**: 등록 폼에서 제품명이 채워지고 링크 칸이 비면 부른다. 입구 채널(캡처에 보인 판매처 도메인 또는 몰)은 기기에서 판별한다(`src/lib/purchaseChannel.ts`). 서버는 카페24 사이트 안 검색 → Claude Haiku 5.5(`claude-haiku-5-5`) 웹 검색 순으로 찾고, **주소는 서버가 모은 후보에서만 꺼낸다**(모델은 번호만 고름). **Google Web Risk 대조와 접속 확인을 통과한 링크만** 넣는다(키 없음·조회 실패면 비움). 전용 한도 카운터 오류는 **거절**한다(fail-closed — 웹 검색 비용이 커서 정제 함수와 다르다). 저장 뒤 도착한 링크는 **링크가 비어 있을 때만** 붙이고(`setSourceLinkIfEmpty`) 기기 안 알림으로 알린다(서버 미전송). 네이버 검색 API는 약관(AI 입력·처리 금지) 때문에 쓰지 않는다.
+- **구매처 링크 찾기 `find-purchase-links`**: 등록 폼에서 제품명이 채워지고 링크 칸이 비면 부른다. 입구 채널(캡처에 보인 판매처 도메인 또는 몰)은 기기에서 판별한다(`src/lib/purchaseChannel.ts`). 서버는 카페24 사이트 안 검색 → Claude Haiku 5.5(`claude-haiku-5-5`) 웹 검색 순으로 찾고, **주소는 서버가 모은 후보에서만 꺼낸다**(모델은 번호만 고름). **Google Web Risk 대조와 접속 확인을 통과한 링크만** 넣는다(키 없음·조회 실패면 비움). 전용 한도 카운터 오류는 **거절**한다(fail-closed — 웹 검색 비용이 커서 정제 함수와 다르다). 한도를 통과한 요청마다 실행 기록 1행(`0010` — 채널·찾은 링크 도메인·결과·비용·시간, 사용자 id·제품명·전체 URL 없음)을 응답 뒤에 남기고, 저장에 실패하면 오류 코드·시각·개발자 호출 여부만 따로 남긴다(`0011`). 저장 뒤 도착한 링크는 **링크가 비어 있을 때만** 붙이고(`setSourceLinkIfEmpty`) 기기 안 알림으로 알린다(서버 미전송). 네이버 검색 API는 약관(AI 입력·처리 금지) 때문에 쓰지 않는다.
 - **계측(PostHog)**: 모든 수집은 `src/lib/analytics.ts` 경유(이벤트명·속성을 타입으로 강제, 화면에서 직접 import는 eslint `no-restricted-imports`로 금지). 속성은 enum·boolean·수치만 — **사용자 콘텐츠(사진·OCR 원문·상품명·URL 등) 절대 미수집**(`app_error`도 에러 클래스명만). IP로 추정한 위치는 끈다(SDK `disableGeoip` + 프로젝트 GeoIP 변환 끔 — IP 버리기만으론 안 꺼진다). 키가 없으면 전부 no-op, `__DEV__`는 기본 옵트아웃. 이벤트 정본은 tracking-plan.
 - **오류·크래시(Sentry)**: `@sentry/react-native` 7.11(sentry-cocoa 8.58). 모든 호출은 `src/lib/monitoring.ts` 경유(eslint 강제). **오류·크래시만** 수집한다 — `tracesSampleRate`·리플레이 비율 키는 0이어도 통합을 켜므로 아예 넣지 않는다. **사용자 내용 제외**: 콘솔·네트워크 요청 기록은 버린다(방침 §5가 요청 주소를 수집 항목으로 두지 않음 — 켜려면 방침 먼저), 그 밖 URL·메시지의 값·UUID는 가리고 `extra`는 지우며, 네이티브 자동 기록(네트워크 URL·화면 제목)은 끈다(`enableNetworkBreadcrumbs`·`enableAutoBreadcrumbTracking: false` — 네이티브 크래시엔 JS 필터가 안 걸림). 거르기에 실패하면 버린다. `setUser` 금지(설치별 무작위 ID만), IP 미저장. DSN이 없으면 no-op, `__DEV__`는 기본 비활성. `_layout.tsx` 최상단에서 초기화해 전역 핸들러 순서가 PostHog `app_error` → Sentry → RN 기본이 된다. RN 0.86은 렌더 오류를 전역 핸들러에 보내지 않으므로 `wrapRoot`의 루트 경계가 받는다.
 - **빌드·출시**: Windows PC에서 EAS 클라우드 빌드. 개발용 앱(`WishShot Dev`, `APP_VARIANT=development`)으로 확인 → production 빌드 → `eas submit`으로 App Store Connect 업로드 → 심사 제출(TestFlight 테스트 단계 없음). JS만 바뀐 수정은 `eas update`(OTA)로 낸다. 명령·순서는 개발 가이드.
@@ -60,7 +60,9 @@ src/
     item/[id]/edit.tsx        # 편집: 필드·태그·카테고리·이미지 교체(OCR 없음). 다른 위시와 이름이 겹치면 막음. 링크붙이기로 들어오면 링크를 미리 채움
     category/[id].tsx         # 카테고리별 목록('uncategorized' = 미분류)
     tag/[name].tsx            # 태그별 목록
-    settings.tsx              # 설정: 계정(로그인·닉네임·이메일·로그아웃·계정 삭제·합치지 못한 위시)·개인정보 안내·의견 보내기. __DEV__ 도구(계정 결과 흉내·세션 초기화·이메일 로그인·연결 실패·서버 거절·새 설치 흉내·온보딩 다시 보기·썸네일 백필·계측 토글·오류·크래시 시험)
+    settings.tsx              # 설정: 계정(카드 2장 — 위: 로그인 또는 닉네임·이메일·로그인 방법·합치지 못한 위시·개인정보 보호 / 아래: 로그아웃·계정 삭제)·의견 보내기. __DEV__ 도구(계정 결과 흉내·세션 초기화·이메일 로그인·연결 실패·서버 거절·새 설치 흉내·온보딩 다시 보기·썸네일 백필·계측 토글·오류·크래시 시험)
+    privacy/index.tsx         # 개인정보 보호(설정 > 개인정보 보호): 요약 카드(방침 링크) + 묶음별 안내 카드(위시 담기·계정·품질 개선)
+    privacy/[section].tsx     # '자세히 알아보기' 반시트(formSheet): ✕·제목·세부 내용. [✕ 줄, ScrollView] 두 개만(아래 '개발 환경 주의')
     dev/email-login.tsx       # 개발용 이메일 로그인 — 정상 흐름 미도달, __DEV__ 왕복용
     +native-intent.ts         # 공유 딥링크: 첫 실행이면 '/', 앱이 켜져 있으면 이동 없음(공유 처리기가 처리)
   components/
@@ -78,6 +80,8 @@ src/
     TagInput.tsx
     RegionSelectSheet.tsx     # 제품 영역 지정 시트(크롭)
     ImageZoomModal.tsx        # 등록·편집 사진 원본 미리보기
+    ScreenHeader.tsx          # 스택 화면 헤더(‹ 뒤로 / 가운데 제목) — 설정·개인정보 보호
+    TextLink.tsx              # 카드 안 파란 글 링크('자세히 알아보기 ›' 등, colors.link)
     OverwriteDialog.tsx, EmptyState.tsx, TabHeaderLogo.tsx
     Onboarding/               # 첫 실행 온보딩: 카드 3장(CardMock 모션) → 탭바 코치마크 → 등록 폼 코치마크. 플래그 wishshot.onboardingShown
   hooks/
@@ -110,16 +114,16 @@ src/
     formatDate.ts, formatPrice.ts
   constants/
     theme.ts                  # 디자인 토큰(라이트) + colorsDark(상세 뷰어·스낵바·사진 확대창의 어두운 면에만)
-    privacy.ts                # 개인정보 안내 문구 단일 소스(바꿔서 다시 보이려면 register 의 PRIVACY_NOTICE_KEY 도 바꾼다)
+    privacy.ts                # 개인정보 문구 단일 소스: 등록 첫 고지 요약(PRIVACY_NOTICE — 바꿔서 다시 보이려면 register 의 PRIVACY_NOTICE_KEY 도 바꾼다)·개인정보 보호 화면(PRIVACY_SCREEN — 요약·자세히)·방침 주소(PRIVACY_POLICY_URL)
   types/database.ts           # supabase gen types 자동 생성(직접 수정 금지)
 modules/expo-vision-ocr/      # 자작 OCR 네이티브 모듈. ios/ 아래는 fingerprint 에 들어간다
 supabase/
   config.toml                 # init 템플릿 + [functions.cleanup-orphan-images] verify_jwt=false(스케줄러 전용)
-  migrations/                 # 0001(기준선) ~ 0009(0008 닉네임 profiles, 0009 계정 서버 부품). 적용한 파일은 고치지 않는다(아래 절)
+  migrations/                 # 0001(기준선) ~ 0011(0008 닉네임 profiles, 0009 계정 서버 부품, 0010 링크 찾기 실행 기록, 0011 그 저장 실패 이유). 적용한 파일은 고치지 않는다(아래 절)
   rollback/                   # 0005부터 마이그레이션마다 되돌리기 SQL
   functions/
     parse-screenshot-text/    # AI 정제. prompt.ts + samples/(회귀 케이스·eval.ts, 정답셋 측정 goldset-eval.ts·goldset-holdout.ts·goldset/LABELING.md·REPORT.md, 비교용 고정 사본 prompt-2026-10-04.ts). 정답셋 원문·결과(goldset/data·out)는 git 제외
-    find-purchase-links/      # 구매처 링크: index(흐름·한도) · logic(순수 판정) · malls(몰 사전) · prompt · site(카페24 검색) · safety(Web Risk) · verify(접속 확인)
+    find-purchase-links/      # 구매처 링크: index(흐름·한도) · logic(순수 판정) · malls(몰 사전) · prompt · site(카페24 검색) · safety(Web Risk) · verify(접속 확인) · run_record(실행 기록·저장 실패 이유 저장)
     cleanup-orphan-images/    # 고아 이미지 주간 스윕(service_role, x-cron-secret)
     check-signup/ merge-anonymous/ delete-account/  # 계정: 가입 확인·익명 위시 합치기·계정 삭제(각 index + 순수 판정 logic.ts, verify_jwt=false — 함수가 토큰 검증)
   tests/                      # SQL Editor 용 검증·조회 SQL + Deno 시험(목록·실행 방법: docs/development.md)
@@ -150,13 +154,13 @@ tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
 
 전체 명령과 순서는 [개발 가이드](docs/development.md). 여기엔 에이전트가 직접 쓰는 것과 지킬 점만 둔다.
 
-- 검증: `npx tsc --noEmit` · `npx expo lint` · `npx expo-doctor` · `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts` · `deno test --no-lock supabase/tests/session_vault_test.ts supabase/tests/support_mail_test.ts`(약 30초, `node_modules` 필요) · `deno check --no-lock supabase/functions/find-purchase-links/index.ts`
+- 검증: `npx tsc --noEmit` · `npx expo lint` · `npx expo-doctor` · `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts supabase/tests/purchase_run_record_test.ts` · `deno test --no-lock supabase/tests/session_vault_test.ts supabase/tests/support_mail_test.ts`(약 30초, `node_modules` 필요) · `deno check --no-lock supabase/functions/find-purchase-links/index.ts`
 - runtimeVersion 확인: `npx expo-updates runtimeversion:resolve --platform ios`(`APP_VARIANT`가 없는 셸에서). 원인 찾기는 `npx expo-updates fingerprint:generate --platform ios --debug`.
 - 개발 서버: `npx expo start --tunnel`(이 환경은 LAN 접속이 안 된다). 개발용 앱으로 접속: `$env:APP_VARIANT='development'; npx expo start --dev-client --tunnel --scheme wishshot-dev` (PowerShell) — `APP_VARIANT`가 없으면 공유 시트로 받은 사진을 인식하지 못하고, `--scheme`이 없으면 QR이 스토어 앱도 가진 기본 scheme을 쓴다.
 - **사람이 실행하는 것**(Apple 인증·비밀 값·운영 DB): EAS 빌드·제출, `eas update`(OTA), Edge Function 배포·시크릿 등록, 마이그레이션 적용, 소스맵 업로드, 정답셋 측정. 에이전트는 명령을 안내만 하고 키를 다루지 않는다.
 - 지킬 점:
   - production 빌드 전 같은 창에 남은 `APP_VARIANT`를 지운다(`Remove-Item Env:APP_VARIANT -ErrorAction SilentlyContinue`) — 남아 있으면 개발용 앱 설정으로 빌드돼 실패한다.
-  - Edge Function 배포는 **함수 이름을 꼭 붙인다**(이름 없이 하면 폴더의 함수가 전부 올라간다). `find-purchase-links`는 `0007`을 적용한 뒤 배포한다.
+  - Edge Function 배포는 **함수 이름을 꼭 붙인다**(이름 없이 하면 폴더의 함수가 전부 올라간다). `find-purchase-links`는 `0007`·`0010`·`0011`을 적용한 뒤 배포한다.
   - Supabase CLI는 `npx supabase@2.121.0`으로 쓴다(3.x는 검증하지 않음).
   - 정답셋 측정 결과(`goldset/out`)는 덮어쓰지 않는다(`--force` 금지). 원문 데이터는 git에 넣지 않는다(OCR 원문에 타인 계정명이 섞일 수 있음).
   - 마이그레이션을 바꾸면 타입을 재생성한다(`src/types/database.ts`).
@@ -203,13 +207,14 @@ tsconfig.json, .npmrc, .gitattributes, .env.example, .github/
   - **signed URL 영속 캐시 재사용.** 발급한 signed URL을 AsyncStorage에 영속해 콜드스타트 뒤에도 같은 URL을 재사용한다 → `expo-image` 디스크 캐시가 살아남아 재방문 다운로드 ≈ 0. 앱 시작 시 `hydrateSignedUrlCache()` 1회.
   - **삭제·덮어쓰기·교체는 원본+썸네일을 항상 함께.** `deleteItemImage(s)`가 두 키를 함께 지우고 둘 다 캐시를 무효화한다(고아 객체 없음). 담기·덮어쓰기·이미지 교체는 둘 다 다시 올린다.
 - **익명 계정 수명주기((1)~(3)은 서버 측, 앱 코드 무관).** 앱 재설치마다 접근할 수 없는 옛 계정·파일이 쌓이므로 "잃을 게 없는 것만" 자동 정리한다. (1) **빈 익명 계정**(아이템 0건·생성 30일+)은 pg_cron 주간 잡 `delete-empty-anon-users`(`0002`)가 삭제한다 → FK cascade로 정리. **아이템이 있는 계정은 절대 삭제하지 않는다**(`not exists items` 조건 필수). (2) **고아 Storage 객체**(살아 있는 키 = `items.image_key` ∪ 파생 썸네일 키 — 이 union 밖)는 `list_orphan_item_images`(`0003`)가 열거하고 `cleanup-orphan-images`가 주 1회 **Storage API(`.remove()`)로만** 지운다(`storage.objects` 직접 DELETE 금지). 썸네일 키는 DB에 없는 파생 키라 union을 빼면 썸네일이 전부 오삭제된다. (3) **익명 계정의 재설치 시 데이터 미보존은 의도된 동작** — 지키려면 로그인한다(로그인 계정은 이 정리 대상이 아니다). (4) 세션을 잃은 사용자의 위시는 서버에 남는다 — 알림창 C의 문의 메일(문의 번호 = 계정 id 앞 8자)과 새 익명 계정의 `user_metadata.previous_user_id`로 사람이 두 계정을 찾고, 메일로 가볍게 본인을 확인한 뒤 `merge-anonymous`의 운영자 경로로 옮긴다. (5) 앱 안 계정 삭제는 사진(Storage)까지 지우고, 실패 기록은 사용자 id를 떼어 합계로, 탈퇴 사유는 사용자 id 없이 남긴다(`0009`).
-- **마이그레이션.** 기준선은 `0001_init.sql`이고, 그 뒤 `0002`~`0009`를 번호순으로 적용한다(방법은 개발 가이드). **스키마를 바꾸면 새 `000N_*.sql`을 추가**하고(적용한 파일은 고치지 않음), 타입을 재생성한다. 운영 DB 하나로 시험하므로 되돌리는 SQL을 `supabase/rollback/000N_*_down.sql`로 함께 둔다(`0005`부터). `ops` 테이블은 API 비노출이라 타입에 없고, `public`의 한도·실패 기록 함수(`0005`·`0007`)는 service_role 전용이라 앱에서 쓰지 않는다.
+- **마이그레이션.** 기준선은 `0001_init.sql`이고, 그 뒤 `0002`~`0011`을 번호순으로 적용한다(방법은 개발 가이드). **스키마를 바꾸면 새 `000N_*.sql`을 추가**하고(적용한 파일은 고치지 않음), 타입을 재생성한다. 운영 DB 하나로 시험하므로 되돌리는 SQL을 `supabase/rollback/000N_*_down.sql`로 함께 둔다(`0005`부터). `ops` 테이블은 API 비노출이라 타입에 없고, `public`의 한도·실패·실행 기록 함수(`0005`·`0007`·`0010`·`0011`)는 service_role 전용이라 앱에서 쓰지 않는다.
 - **타입은 자동 생성.** `src/types/database.ts`는 `supabase gen types`로 만든다. 손으로 고치지 않는다.
 
 ## 개발 환경 주의 (Windows 개발 머신)
 
 - **개발 서버는 `--tunnel` 필수.** 이 PC/네트워크에서 기본 LAN 모드는 아이폰이 접속하지 못한다("Could not connect to the server"). `@expo/ngrok`은 devDependency로 설치돼 있다.
 - **React Compiler가 켜져 있다(`app.json` `experiments.reactCompiler`).** 컴포넌트·훅 안에서 모듈 수준 `let` 변수를 직접 읽거나 쓰지 않는다 — 컴파일러가 모듈 변수를 바뀌지 않는 값으로 보고 `const next = queued; queued = null; open(next)`를 `queued = null; open(queued)`로 바꿔 `null`을 넘긴 실제 사례가 있다(공유 처리기, 2026-11-10). 모듈 상태는 컴포넌트 밖 함수(예: `takeQueued()`)로만 다룬다. 변환 결과는 `@babel/core`로 `babel-preset-expo`를 caller `{ name: 'metro', platform: 'ios', supportsReactCompiler: true }`로 돌려 확인할 수 있다.
+- **formSheet 안 ScrollView는 [머리 1개, ScrollView] 구조로.** react-native-screens는 시트 높이에 맞춰 ScrollView 크기를 정할 때 같은 부모 아래 뷰가 2개 이하일 때만 맞춘다(아니면 `FormSheet with ScrollView expects at most 2 subviews` 경고, ScrollView가 위를 덮어 머리의 버튼이 눌리지 않음). Fabric은 레이아웃만 있는 View를 네이티브에서 없애므로(view flattening) 머리 View에는 `collapsable={false}`를 주고, 감싸는 View 대신 배경색은 `_layout.tsx`의 `contentStyle`로 준다. 예: `privacy/[section].tsx`.
 - **runtimeVersion(fingerprint)에 들어가는 파일.** `.gitignore`·`eas.json`(파일 전체), `modules/expo-vision-ocr/ios/`, `app.json`·`app.config.js`의 **값**(주석은 아님), 의존성, `package.json` scripts의 `start`·`web`·`lint`, 아이콘·스플래시 이미지가 바뀌면 값이 달라져 이후 OTA가 기존 스토어 빌드 사용자에게 가지 않는다. JS만 바꾸는 작업에 이 파일들이 섞이면 멈추고 알린다. 확인 명령은 위 "명령어".
 - **iOS prebuild는 Windows에서 불가.** `npx expo prebuild --platform ios`는 스킵/실패한다. config plugin 검증은 `npx expo config --type introspect`로 하고, 실제 iOS 네이티브 생성·빌드는 **EAS 클라우드**에서 일어난다. Mac은 Xcode Organizer 크래시 열람 같은 보조 용도로만 쓴다.
 - iOS 설치·공유 시트 동작 등 실기기 검증은 사람이 한다.

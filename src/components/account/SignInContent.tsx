@@ -6,13 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SignInButtons } from '@/components/account/SignInButtons';
 import { otherProviderMessage, useProviderSignIn } from '@/components/account/useProviderSignIn';
+import { PRIVACY_POLICY_URL } from '@/constants/privacy';
 import { colors, spacing, type } from '@/constants/theme';
 import { capture, type SignInEntry } from '@/lib/analytics';
 import { retryLostSession, startWithoutSignIn, type SignInProvider } from '@/lib/queries';
 import { inquiryNumber, lostAccountMailUrl, SUPPORT_EMAIL } from '@/lib/supportMail';
-
-// 개인정보처리방침 게시 주소(docs/legal/privacy.html 의 GitHub Pages 게시본).
-export const PRIVACY_POLICY_URL = 'https://k0nghaa.github.io/wish-shot/legal/privacy.html';
 
 /** 확인창: A 첫 실행·공유 / B 로그아웃·세션 만료 / D 끊긴 익명 세션. */
 export type SkipAlert = 'A' | 'B' | 'D';

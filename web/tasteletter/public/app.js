@@ -8,7 +8,7 @@
   const creators = Array.isArray(window.TL_CREATORS) ? window.TL_CREATORS : [];
   // 배정 스크립트가 아예 돌지 못했어도 빈 화면이 되지 않게 저장하지 않는 A로 엽니다.
   const assignment = window.tasteletterAssignment || {
-    state: { variant: 'A', creator: null, ctaSent: false, reason: null },
+    state: { variant: 'A', creator: null, ctaSent: false, reason: null, notified: false },
     shownCreator: null,
     save() {},
   };
@@ -17,6 +17,8 @@
 
   const POSTHOG_SRC = 'vendor/posthog-1.457.11.js';
   const WISHES_VIEWED_MS = 2000;
+  // 나머지 위시 첫 줄이 이만큼 보이면 tasteletter_wish_grid_viewed를 보냅니다(트래킹 플랜 11절, 임의로 정한 값).
+  const WISH_GRID_VIEWED_RATIO = 0.9;
   const EAGER_IMAGES = 4;
 
   // ---------- 이벤트 ----------
@@ -83,14 +85,20 @@
     return node;
   }
 
-  function formatPrice(n) {
-    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원';
+  // 조각 배열 문구: 조각마다 글자 그대로 넣고, em 조각은 <strong>으로 감쌉니다(innerHTML을 쓰지 않습니다).
+  function fillSegments(node, segments) {
+    node.textContent = '';
+    segments.forEach(function (seg) {
+      if (!seg || typeof seg.text !== 'string') return;
+      node.appendChild(seg.em ? el('strong', 'em', seg.text) : document.createTextNode(seg.text));
+    });
   }
 
   function applyCopy() {
     document.querySelectorAll('[data-copy]').forEach(function (node) {
       const text = lookup(node.getAttribute('data-copy'));
       if (typeof text === 'string') node.textContent = text;
+      else if (Array.isArray(text)) fillSegments(node, text);
     });
     document.querySelectorAll('[data-href]').forEach(function (node) {
       const url = config[node.getAttribute('data-href')];
@@ -99,12 +107,13 @@
     });
   }
 
-  function renderA() {
-    const list = document.getElementById('a-steps');
-    ((copy.a && copy.a.steps) || []).forEach(function (step) {
-      const item = el('li', 'step');
-      item.appendChild(el('p', 'step-title', step.title));
-      item.appendChild(el('p', 'step-body', step.body));
+  // 특징 카드(A, B 공통)
+  function renderFeatures() {
+    const list = document.getElementById('features');
+    ((copy.a && copy.a.features) || []).forEach(function (feature) {
+      const item = el('li', 'feature');
+      item.appendChild(el('p', 'feature-title', feature.title));
+      item.appendChild(el('p', 'feature-body', feature.body));
       list.appendChild(item);
     });
   }
@@ -126,19 +135,78 @@
     return frame;
   }
 
+  // 이유 + '브랜드 | 상품 이름'
+  function wishText(wish) {
+    const box = el('div', 'wish-text');
+    box.appendChild(el('p', 'wish-reason', wish.reason));
+    box.appendChild(el('p', 'wish-meta', wish.brand + ' | ' + wish.name));
+    return box;
+  }
+
   // B의 위시는 B일 때만 그립니다(A는 사진을 받지 않습니다).
+  // 첫 번째 위시는 첫 화면의 대표 위시로, 나머지는 특징 카드 아래 2열로 보여 줍니다.
   function renderB() {
     const creator = creators.filter(function (c) { return c.id === assignment.shownCreator; })[0];
     if (!creator) return;
     document.getElementById('b-title').textContent = creator.title;
+    document.getElementById('b-subtitle').textContent = creator.subtitle;
+    document.getElementById('b-grid-title').textContent = creator.moreTitle;
+
+    const featured = creator.wishes[0];
+    const featuredBox = document.getElementById('b-featured');
+    featuredBox.appendChild(wishImage(featured, 0));
+    featuredBox.appendChild(wishText(featured));
+
     const list = document.getElementById('b-wishes');
-    creator.wishes.forEach(function (wish, i) {
+    creator.wishes.slice(1).forEach(function (wish, i) {
       const item = el('li', 'wish');
-      item.appendChild(wishImage(wish, i));
-      item.appendChild(el('p', 'wish-reason', wish.reason));
-      item.appendChild(el('p', 'wish-meta', wish.name + ' · ' + formatPrice(wish.price)));
+      item.appendChild(wishImage(wish, i + 1));
+      item.appendChild(wishText(wish));
       list.appendChild(item);
     });
+
+    const seeAll = document.getElementById('see-all');
+    seeAll.addEventListener('click', function () {
+      seeAllTapped = true;
+      document.getElementById('b-wishes').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    nudgeWhenVisible(seeAll);
+    // 첫 줄의 위시 2개는 같은 줄이라 첫 번째만 봅니다.
+    if (list.firstElementChild) observeWishGrid(list.firstElementChild);
+  }
+
+  // tasteletter_wish_grid_viewed: 나머지 위시 첫 줄이 90% 이상 보일 때, 페이지를 열 때마다 한 번.
+  // via는 이번에 페이지를 연 뒤 '다른 위시 보기'를 누른 적이 있으면 button, 아니면 scroll입니다.
+  let seeAllTapped = false;
+
+  function observeWishGrid(firstRow) {
+    if (!('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(function (entries) {
+      const seen = entries.some(function (e) {
+        return e.isIntersecting && e.intersectionRatio >= WISH_GRID_VIEWED_RATIO;
+      });
+      // 다른 앱으로 넘어간 동안 생긴 보임은 세지 않습니다.
+      if (!seen || document.visibilityState !== 'visible') return;
+      observer.disconnect();
+      track('tasteletter_wish_grid_viewed', { via: seeAllTapped ? 'button' : 'scroll' });
+    }, { threshold: WISH_GRID_VIEWED_RATIO });
+    observer.observe(firstRow);
+  }
+
+  // 스크롤 유도: 버튼이 화면에 거의 다 보이면 한 번만 움직입니다(styles.css .is-nudging).
+  // 움직임 줄이기를 켠 기기에서는 CSS가 애니메이션을 끕니다.
+  function nudgeWhenVisible(button) {
+    const nudge = function () { button.classList.add('is-nudging'); };
+    if (!('IntersectionObserver' in window)) {
+      nudge();
+      return;
+    }
+    const observer = new IntersectionObserver(function (entries) {
+      if (!entries.some(function (e) { return e.isIntersecting; })) return;
+      observer.disconnect();
+      nudge();
+    }, { threshold: 0.8 });
+    observer.observe(button);
   }
 
   // ---------- 이유 선택 ----------
@@ -177,7 +245,7 @@
 
   // ---------- 출시 알림 ----------
   // 제출할 때만 스티비로 이메일 주소와 광고성 정보 수신 동의를 보냅니다. 쿠키와 이전 주소(Referer)를 붙이지 않아
-  // 방문자 번호, 배정, 광고 매개변수는 가지 않습니다. 제출 여부는 저장하지 않고 PostHog 이벤트도 남기지 않습니다.
+  // 방문자 번호, 배정, 광고 매개변수는 가지 않습니다. 등록을 마쳤는지만 우리 키에 저장하고(이메일 주소는 저장하지 않음) PostHog 이벤트는 남기지 않습니다.
   // 보내는 값과 응답 읽기는 스티비 "코드로 설치하기"의 스크립트(stb_subscribe_form.js)와 같습니다.
   const EMAIL_TIMEOUT_MS = 10000;
   const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -216,9 +284,22 @@
     sendEmail(email);
   }
 
-  function finishEmail(key) {
-    document.getElementById('email-form').hidden = true;
-    showEmailMessage(key, 'done');
+  // 하단 버튼을 완료 상태('신청이 완료되었어요', 누를 수 없음)로 바꾸고 앱 링크를 진하게 합니다.
+  function showNotified() {
+    const button = document.getElementById('notify-open');
+    button.textContent = emailCopy('done');
+    button.disabled = true;
+    button.classList.add('is-done');
+    document.getElementById('screen-after').classList.add('is-notified');
+  }
+
+  // 등록이 끝나면(이미 등록한 주소 포함) 등록 표시를 저장하고 시트를 닫습니다.
+  // 다시 방문해도 저장된 표시로 버튼이 완료 상태로 열립니다(저장이 막힌 브라우저는 이번에 보는 동안만).
+  function finishEmail() {
+    state.notified = true;
+    assignment.save();
+    showNotified();
+    closeSheet();
   }
 
   function sendEmail(email) {
@@ -243,8 +324,8 @@
       })
       .then(function (text) {
         // 실패하면 응답 첫 줄에 <!--@ERROR_MSG:...--> 가 붙습니다.
-        if (text.indexOf('@ERROR_MSG') === -1) finishEmail('done');
-        else if (text.indexOf('이미 구독 중인 이메일') !== -1) finishEmail('already');
+        if (text.indexOf('@ERROR_MSG') === -1) finishEmail();
+        else if (text.indexOf('이미 구독 중인 이메일') !== -1) finishEmail();
         else throw new Error('rejected');
       })
       .catch(function () {
@@ -258,12 +339,74 @@
   }
 
   function setupEmailForm() {
-    // 전송 주소가 없으면 폼을 보여 주지 않습니다(배포 검사가 막습니다).
+    // 전송 주소가 없으면 시트를 여는 버튼을 보여 주지 않습니다(배포 검사가 막습니다).
     if (!config.emailFormUrl) {
-      document.getElementById('email-block').hidden = true;
+      document.getElementById('notify-open').hidden = true;
       return;
     }
+    if (state.notified === true) showNotified();
     document.getElementById('email-form').addEventListener('submit', onEmailSubmit);
+    document.getElementById('notify-open').addEventListener('click', openSheet);
+    sheet.querySelectorAll('[data-sheet-close]').forEach(function (node) {
+      node.addEventListener('click', closeSheet);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && sheetShown) closeSheet();
+    });
+  }
+
+  // ---------- 출시 알림 시트 ----------
+  // 열 때 기록을 하나 쌓아서, 앱 안 브라우저의 뒤로 가기(화살표, 스와이프)로 시트만 닫히게 합니다.
+  // 화면에서 닫으면(어두운 배경, Esc, 제출 완료) 그 기록을 되돌려 뒤로 가기 한 번이 시트에 쓰이지 않게 합니다.
+  const sheet = document.getElementById('notify-sheet');
+  const sheetPanel = sheet.querySelector('.sheet-panel');
+  const SHEET_MS = 250;
+  let sheetShown = false;
+  let sheetTimer = null;
+  let sheetOpener = null;
+
+  // 키보드가 올라오면 시트를 키보드 위로 올립니다(iOS는 고정 요소가 키보드에 가려집니다).
+  function syncKeyboard() {
+    const vv = window.visualViewport;
+    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    sheet.style.setProperty('--kb', kb + 'px');
+  }
+
+  function setSheet(open) {
+    if (open === sheetShown) return;
+    sheetShown = open;
+    clearTimeout(sheetTimer);
+    document.documentElement.classList.toggle('sheet-open', open);
+    const vv = window.visualViewport;
+    if (open) {
+      sheetOpener = document.activeElement;
+      sheet.hidden = false;
+      syncKeyboard();
+      if (vv) vv.addEventListener('resize', syncKeyboard);
+      // 다음 프레임에 열어야 아래에서 올라오는 움직임이 보입니다.
+      window.requestAnimationFrame(function () {
+        sheet.classList.add('is-open');
+        // 입력 칸이 아니라 시트에 초점을 둡니다(바로 키보드가 올라오지 않게).
+        sheetPanel.focus({ preventScroll: true });
+      });
+    } else {
+      sheet.classList.remove('is-open');
+      if (vv) vv.removeEventListener('resize', syncKeyboard);
+      if (document.activeElement && sheet.contains(document.activeElement)) document.activeElement.blur();
+      sheetTimer = setTimeout(function () { sheet.hidden = true; }, SHEET_MS);
+      if (sheetOpener && typeof sheetOpener.focus === 'function') sheetOpener.focus({ preventScroll: true });
+    }
+  }
+
+  function openSheet() {
+    history.pushState({ tlScreen: 'after', tlSheet: true }, '');
+    setSheet(true);
+  }
+
+  function closeSheet() {
+    if (!sheetShown) return;
+    if (history.state && history.state.tlSheet) history.back(); // popstate가 시트를 닫습니다
+    else setSheet(false);
   }
 
   // ---------- 화면 전환 ----------
@@ -271,9 +414,12 @@
   const afterScreen = document.getElementById('screen-after');
 
   let mainScrollY = 0;
+  let currentScreen = null;
 
-  // 처음 화면으로 돌아오면 보던 위치로 돌아갑니다.
+  // 처음 화면으로 돌아오면 보던 위치로 돌아갑니다. 같은 화면 안의 기록 이동(시트 열고 닫기)은 위치를 바꾸지 않습니다.
   function show(screen) {
+    if (screen === currentScreen) return;
+    currentScreen = screen;
     const after = screen === 'after';
     if (after && !mainScreen.hidden) mainScrollY = window.scrollY;
     mainScreen.hidden = after;
@@ -298,6 +444,7 @@
 
   window.addEventListener('popstate', function (event) {
     const screen = event.state && event.state.tlScreen === 'after' ? 'after' : 'main';
+    setSheet(screen === 'after' && event.state.tlSheet === true);
     show(screen);
   });
 
@@ -356,7 +503,7 @@
   try {
     applyCopy();
     if (state.variant === 'B') renderB();
-    else renderA();
+    renderFeatures();
     renderReasons();
     setupEmailForm();
 

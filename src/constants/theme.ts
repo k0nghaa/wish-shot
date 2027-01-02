@@ -38,6 +38,7 @@ export const colors = {
   // 기능성
   success: '#34C759', // systemGreen — 저장 완료 등(현재 미소비)
   error: '#FF3B30', // destructive(systemRed) — 삭제·에러
+  link: '#007AFF', // systemBlue — 글 안의 파란 링크('자세히 알아보기 ›'·'개인정보처리방침 보기 ›') 전용
 
   // 오버레이 (모달 배경 딤)
   overlay: 'rgba(0,0,0,0.4)',
@@ -63,6 +64,7 @@ export const colorsDark: Record<ColorToken, string> = {
   textDisabled: '#636366',
   success: '#30D158',
   error: '#FF453A',
+  link: '#0A84FF', // systemBlue (Dark)
   overlay: 'rgba(0,0,0,0.6)',
 };
 

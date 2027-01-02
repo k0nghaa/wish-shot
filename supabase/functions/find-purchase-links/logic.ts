@@ -446,3 +446,102 @@ export function kstDate(now: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' })
     .format(now);
 }
+
+// ---------------------------------------------------------------------------
+// 실행 기록(ops.purchase_link_runs, 0010) — 요청 1건 = 1행. 사용자 id·제품명·브랜드·전체 URL 은 넣지 않는다.
+// 키는 테이블 칸 이름과 같다(DB 함수 record_purchase_link_run 이 그대로 읽는다).
+// ---------------------------------------------------------------------------
+export type RunInput = {
+  startedAt: Date;
+  model: string;
+  logicVersion: number;
+  channel: Channel;
+  hasBrand: boolean;
+  link: Link | null;
+  candidates: number;
+  site: string | null; // 카페24 사이트 검색 결과(시도 안 함이면 null)
+  pickResult: string | null;
+  searchStop: string | null;
+  searchPaused: boolean;
+  pickStop: string | null;
+  toolErrors: readonly string[];
+  verifySteps: readonly string[];
+  llmFailure: string | null;
+  usage: { searches: number; inTokens: number; outTokens: number };
+  ms: { total: number; site: number | null; search: number | null; pick: number | null; verify: number | null };
+};
+
+export type RunRecord = {
+  created_at: string;
+  model: string;
+  logic_version: number;
+  channel: Channel['via'];
+  channel_key: string | null;
+  in_mall_dict: boolean;
+  has_brand: boolean;
+  link_kind: Link['kind'] | 'none';
+  link_domain: string | null;
+  candidates: number;
+  site_result: string | null;
+  pick_result: string | null;
+  search_stop: string | null;
+  search_paused: boolean;
+  pick_stop: string | null;
+  tool_errors: string[];
+  verify_steps: string[];
+  llm_failure: string | null;
+  searches: number;
+  in_tokens: number;
+  out_tokens: number;
+  ms_total: number;
+  ms_site: number | null;
+  ms_search: number | null;
+  ms_pick: number | null;
+  ms_verify: number | null;
+};
+
+// DB 의 text 칸 길이 상한(0010 check)에 맞춘다 — 넘으면 저장 전체가 실패하므로 잘라서 보낸다.
+function cap(v: string | null, max: number): string | null {
+  if (v == null || v === '' || v === '-') return null;
+  return v.slice(0, max);
+}
+
+function ms(v: number | null): number | null {
+  return v == null || !Number.isFinite(v) ? null : Math.max(0, Math.round(v));
+}
+
+export function buildRunRecord(r: RunInput): RunRecord {
+  const ch = r.channel;
+  // 채널 키: 사전의 몰이면 몰 id, 아니면 캡처에서 읽은 도메인(normalizeDomain 을 거친 값)
+  const channelKey = ch.via === 'none' ? null : (ch.mall ?? ch.domains[0] ?? null);
+  // 찾은 링크의 도메인은 캡처 도메인과 비교하기 쉽게 같은 규칙(www.·m. 뗌)으로 줄인다
+  const linkDomain = r.link ? (normalizeDomain(r.link.domain) ?? r.link.domain.toLowerCase()) : null;
+  return {
+    created_at: r.startedAt.toISOString(),
+    model: r.model,
+    logic_version: r.logicVersion,
+    channel: ch.via,
+    channel_key: cap(channelKey, 253),
+    in_mall_dict: ch.via !== 'none' && !!ch.mall,
+    has_brand: r.hasBrand,
+    link_kind: r.link?.kind ?? 'none',
+    link_domain: cap(linkDomain, 253),
+    candidates: Math.min(r.candidates, 32767),
+    site_result: cap(r.site, 40),
+    pick_result: cap(r.pickResult, 40),
+    search_stop: cap(r.searchStop, 40),
+    search_paused: r.searchPaused,
+    pick_stop: cap(r.pickStop, 40),
+    tool_errors: r.toolErrors.slice(0, 20).map((c) => c.slice(0, 40)),
+    verify_steps: r.verifySteps.slice(0, 5).map((c) => c.slice(0, 40)),
+    llm_failure: cap(r.llmFailure, 40),
+    searches: Math.min(r.usage.searches, 32767),
+    in_tokens: r.usage.inTokens,
+    out_tokens: r.usage.outTokens,
+    ms_total: ms(r.ms.total) ?? 0,
+    ms_site: ms(r.ms.site),
+    ms_search: ms(r.ms.search),
+    ms_pick: ms(r.ms.pick),
+    ms_verify: ms(r.ms.verify),
+  };
+}
