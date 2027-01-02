@@ -107,7 +107,7 @@ src/
     imageResize.ts            # 저장용 압축(긴 변 1600px q0.8)·썸네일(400px q0.6)
     photoLibrary.ts           # 최근 사진 가져오기·앨범 원본 삭제(expo-media-library/legacy)
     purchaseChannel.ts        # 입구 채널 판별(순수 함수 — Deno 테스트가 import)
-    purchaseLinkResult.ts     # 링크 찾기 시간 제한·결과 판정·결과 이벤트 속성(순수 함수 — Deno 테스트가 import)
+    purchaseLinkResult.ts     # 링크 찾기 시간 제한·결과 판정·중복 방지와 시작·결과 이벤트 흐름(startLinkSearch)(import 없음 — Deno 테스트가 import)
     shareIntent.ts            # 공유 값 판정(순수 함수)
     notifications.ts          # 기기 안 알림 저장소(AsyncStorage, 서버 미전송) + 링크 찾는 중인 위시(메모리)
     snackbar.ts               # 스낵바 대기열(화면 밖에서도 호출)

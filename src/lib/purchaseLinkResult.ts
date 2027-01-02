@@ -1,4 +1,4 @@
-// 구매처 링크 찾기의 결과 판정(순수 함수 — import 없음, Deno 시험이 그대로 불러온다).
+// 구매처 링크 찾기의 결과 판정과 찾기 1건의 흐름(중복 방지·계측). import 없음 — Deno 시험이 그대로 불러온다.
 // 화면은 링크가 있는지만 보고, 실패 원인은 계측(purchase_link_result)에만 쓴다.
 
 export type PurchaseLinkKind = 'official' | 'site' | 'search';
@@ -118,4 +118,64 @@ export function toResultProps(input: {
     duration_ms: durationMs,
     saved_before_result: savedBeforeResult,
   };
+}
+
+/** 진행 중(또는 끝난) 링크 찾기 한 건. promise 는 throw 하지 않는다(실패 = null). */
+export interface LinkSearch {
+  key: string;
+  promise: Promise<PurchaseLink | null>;
+}
+
+/** startLinkSearch 가 밖에서 받는 것(훅이 실제 구현을, 시험이 가짜를 넣는다). */
+export interface LinkSearchDeps {
+  /** 찾기 요청. throw 하지 않아야 한다(findPurchaseLink). */
+  find: () => Promise<PurchaseLinkOutcome>;
+  /** 이벤트 전송. throw 하지 않아야 한다(analytics 의 capture). */
+  capture: {
+    (event: 'purchase_link_started', props: { search_id: string }): void;
+    (event: 'purchase_link_result', props: PurchaseLinkResultProps): void;
+  };
+  newId: () => string;
+  now: () => number;
+  /** 새 찾기를 막을지(저장이 시작된 뒤). */
+  isBlocked: () => boolean;
+  /** 위시를 저장했는지 — 결과가 온 시점에 읽는다. */
+  isSaved: () => boolean;
+  onIdError?: (error: unknown) => void;
+}
+
+/**
+ * 찾기를 시작하고 searches 에 넣는다. 같은 조합(key)이 이미 있거나 막혀 있으면 아무것도 하지 않고 null.
+ * 찾기 1건마다 시작·결과 이벤트를 한 번씩 보낸다. search_id 를 만들지 못하면 짝지을 수 없으므로 두 이벤트 모두
+ * 보내지 않는다(찾기는 그대로 진행).
+ */
+export function startLinkSearch(
+  searches: Map<string, LinkSearch>,
+  key: string,
+  channel: { domain: string } | { mall: string } | null,
+  deps: LinkSearchDeps,
+): LinkSearch | null {
+  if (searches.has(key)) return null; // 같은 조합은 다시 부르지 않는다
+  if (deps.isBlocked()) return null;
+
+  let searchId: string | null = null;
+  try {
+    searchId = deps.newId();
+  } catch (e) {
+    deps.onIdError?.(e);
+  }
+  const startedAt = deps.now();
+  if (searchId !== null) deps.capture('purchase_link_started', { search_id: searchId });
+
+  const promise = deps.find().then((outcome) => {
+    if (searchId !== null) {
+      const durationMs = deps.now() - startedAt;
+      const savedBeforeResult = deps.isSaved();
+      deps.capture('purchase_link_result', toResultProps({ searchId, outcome, channel, durationMs, savedBeforeResult }));
+    }
+    return outcome.link;
+  });
+  const search: LinkSearch = { key, promise };
+  searches.set(key, search);
+  return search;
 }

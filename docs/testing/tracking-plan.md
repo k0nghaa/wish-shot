@@ -67,10 +67,10 @@
   - `rate_limited`는 요청 한도 초과(429)만이다. 한도를 확인하지 못해 거절한 503은 사용자가 한도를 넘은 것이 아니므로 `server_error`다(503만의 횟수는 `ops.purchase_link_failures`의 `quota_unavailable`).
   - 그 밖의 오류 응답, 읽을 수 없는 응답, https가 아닌 링크도 `server_error`다. 응답을 받지 못했으면 `network_error`다.
   - 폼을 닫거나 링크를 직접 입력해도, 저장 뒤 3분이 지나 링크를 붙이지 않아도 요청은 끝까지 가므로 **실제 결과를 그대로** 남긴다. 저장 뒤 실제로 붙었는지는 `link_attached`로 본다.
-- **`purchase_link_result`의 시간**: `duration_ms`에는 앱이 백그라운드에서 멈춰 있던 시간도 들어간다(90초를 넘을 수 있다). 소요 시간은 중앙값으로 본다. `saved_before_result`는 저장 성공 응답을 받은 뒤에 결과가 왔으면 참이다.
+- **`purchase_link_result`의 시간**: `duration_ms`에는 앱이 백그라운드에서 멈춰 있던 시간도 들어간다(90초를 넘을 수 있다). 소요 시간은 중앙값으로 본다. 백그라운드에서 오래 멈췄다 돌아온 찾기는 `timeout`이나 `network_error`로 남을 수 있으므로, 결과별 비율을 볼 때 `duration_ms`가 90초를 크게 넘는 건은 따로 본다. `saved_before_result`는 저장 성공 응답을 받은 뒤에 결과가 왔으면 참이다.
 - **중단된 링크 찾기는 파생 계산**(중단 이벤트는 만들지 않는다): `purchase_link_started`만 있고 같은 `search_id`의 `purchase_link_result`가 없으면 중단이다. 이벤트가 늦게 전송될 수 있어 **시작한 지 이틀이 지난 기록만** 센다. 중단된 찾기는 자동 이벤트 `Application Backgrounded`로 둘로 나눈다.
   - 앱을 벗어난 뒤 중단: 같은 사용자(Person)의 `Application Backgrounded`가 시작 뒤 **약 2분 안**에 있다(찾기가 길어야 90초라 여유를 둔 값). 돌아올 때 OTA가 적용돼 앱이 다시 시작된 경우도 여기에 든다.
-  - 앱을 보던 중 중단: 그 이벤트가 없다. 크래시를 의심하되, 백그라운드 이벤트가 전송되지 않은 경우도 섞일 수 있다.
+  - 앱을 보던 중 중단: 그 이벤트가 없다. 크래시를 의심하되, 백그라운드 이벤트가 전송되지 않은 경우도 섞일 수 있다. 요청 전에 세션을 읽는 단계가 끝나지 않는 경우도 섞일 수 있다 — 90초 타이머가 이 단계는 끊지 못해 결과 이벤트가 나가지 않는다.
   - 시작 이벤트가 기기에 저장되기 전(약 0.1초)에 앱이 종료되면 빠지므로 중단 수는 실제보다 적을 수 있다.
 - **링크 찾기의 판단 기준**: 시간 초과·네트워크 오류·중단이 몇 %를 넘으면 개선할지는 **링크 찾기가 100건 이상 쌓인 뒤** 실제 데이터를 보고 정한다.
 - **identify**: 익명 인증 부트스트랩 완료 후 Supabase 익명 uid로 `identify()` 1회(`_layout.tsx`) — PostHog 퍼널과 DB(`analysis_logs`·`items`) 지표를 같은 식별자로 조인하기 위함. uid는 가명 식별자이며 추가 개인정보를 싣지 않는다.
@@ -140,7 +140,7 @@
 
 **링크 찾기 이벤트(`purchase_link_*`) 추가 확인** — OTA로 내보내기 전에 전부 체크한다
 
-- [ ] `docs/legal/privacy.html` §4 수집 항목에 링크 찾기 결과·링크 열기와 '링크 찾기마다 새로 만드는 무작위 식별자'를 넣어 게시(`main` 머지)
+- [x] `docs/legal/privacy.html` §4 수집 항목에 링크 찾기 결과·링크 열기와 '링크 찾기마다 새로 만드는 무작위 식별자'를 넣어 게시(PR #99 → `main`, 2027-01-02)
 - [ ] 노션 개인정보 방침 동기화
 - [ ] 인앱 고지(`src/constants/privacy.ts` 사용 통계)와 방침 일치 재확인
 - [ ] App Store Connect 앱 개인정보 확인 — '제품 상호 작용'(목적 분석, 연결됨)이 이미 선언돼 있어 바꿀 유형은 없다고 본다
@@ -161,9 +161,7 @@
 - [x] `item_saved` — `source`·`duration_ms`·`had_analysis` 속성 확인(저장 성공 시에만 발화)
 - [x] `onboarding_step_viewed` `card_1~3`·`category_coachmark` (※ SDK 비동기 초기화로 `Application Opened`가 card_1 뒤에 찍힐 수 있음 — 정상)
 - [x] `onboarding_finished` `result=completed`(last_step=category_coachmark) / `result=skipped`
-- [ ] `purchase_link_started`·`purchase_link_result` `result=found` — 캡처로 등록해 링크가 채워질 때까지 기다림. 각각 1회, `search_id`가 같고 `kind`·`channel`·`duration_ms`가 있으며 `saved_before_result=false`. 제품명·도메인·URL이 없는지도 본다
-- [ ] 〃 중복 없음 — 찾는 중에 가격·메모를 고치고 카테고리를 바꿔도(화면을 다시 그려도) 이벤트가 늘지 않음
-- [ ] 〃 `saved_before_result=true` — 링크를 찾는 중에 저장하고 결과를 기다림
+- [ ] `purchase_link_started`·`purchase_link_result` 정상 찾기 — 링크를 찾는 중에 가격·메모를 고치고, 결과가 오기 전에 저장한 뒤 기다림. 시작과 결과가 1회씩, `search_id`가 같고 `result=found`·`kind`·`channel`·`duration_ms`·`saved_before_result=true`. 제품명·도메인·URL이 없는지도 본다(조합이 바뀌거나 겹칠 때의 중복·짝은 `purchase_link_result_test.ts`가 확인)
 - [ ] 〃 `result=network_error` — 링크 칸에 '링크 찾는 중…'이 보일 때 비행기 모드를 켬(그 전에 켜면 AI 분석부터 실패해 찾기가 시작되지 않는다). 연결을 되돌린 뒤 이벤트가 도착한다
 - [ ] 〃 `result=timeout` — 로컬에서만 `src/lib/queries/purchaseLinks.ts`의 `INVOKE_TIMEOUT_MS`를 `1_000`으로 바꿔 등록(확인 뒤 되돌리고 커밋하지 않는다)
 - [ ] 〃 앱을 벗어난 뒤 중단 — 링크를 찾는 중에 홈으로 나간 뒤 앱을 강제 종료. `purchase_link_started`와 `Application Backgrounded`만 있고 같은 `search_id`의 결과가 없음(지표에는 이틀 뒤부터 잡힌다)

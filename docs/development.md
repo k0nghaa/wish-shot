@@ -57,7 +57,7 @@ $env:APP_VARIANT='development'; npx expo start --dev-client --tunnel --scheme wi
 | `npx expo lint` | ESLint |
 | `npx expo-doctor` | 설정·의존성 정합성 점검(패치 미스매치가 나와도 `expo install --fix`는 하지 않음) |
 | `deno test --no-lock supabase/tests/find_purchase_links_test.ts supabase/tests/purchase_channel_test.ts` | 구매처 함수 순수 로직 + 앱 입구 채널 판별 단위 시험(네트워크·키 없음) |
-| `deno test --no-lock supabase/tests/purchase_link_result_test.ts` | 앱의 링크 찾기 시간 제한·결과 판정·결과 이벤트 속성 시험(설치된 supabase-js를 가짜 통신에 연결, `node_modules` 필요) |
+| `deno test --no-lock supabase/tests/purchase_link_result_test.ts` | 앱의 링크 찾기 시간 제한·결과 판정과 중복 방지·시작·결과 이벤트 1회 전송 시험(설치된 supabase-js를 가짜 통신에 연결, `node_modules` 필요) |
 | `deno test --no-lock supabase/tests/purchase_run_record_test.ts` | 구매처 함수의 실행 기록 저장·저장 실패 이유 저장 시험(배포 함수를 가짜 통신에 연결, `node_modules` 필요) |
 | `deno test --no-lock supabase/tests/session_vault_test.ts supabase/tests/support_mail_test.ts` | 세션 저장 어댑터 + 문의 메일 주소 시험(약 30초, `node_modules` 필요 — 설치된 supabase-js를 가짜 서버·가짜 저장소에 연결). 끝에 `-- --baseline`을 붙이면 고치기 전 동작으로 같은 사례를 돌려 실패를 보인다 |
 | `deno test --no-lock --allow-read supabase/tests/*_test.ts` | Deno 시험 전부(계정 서버 함수·계정 판단 규칙·계측 이벤트 대조 포함). `analytics_events_test.ts`가 지시서와 `analytics.ts`를 읽어 `--allow-read`가 필요하다 |

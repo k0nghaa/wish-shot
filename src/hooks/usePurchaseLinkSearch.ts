@@ -2,39 +2,14 @@ import { uuid } from 'expo-modules-core';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
 import { capture } from '@/lib/analytics';
-import { detectPurchaseChannel, type PurchaseChannel } from '@/lib/purchaseChannel';
-import { toResultProps } from '@/lib/purchaseLinkResult';
-import { findPurchaseLink, setSourceLinkIfEmpty, type PurchaseLink, type PurchaseLinkOutcome } from '@/lib/queries';
+import { detectPurchaseChannel } from '@/lib/purchaseChannel';
+import { startLinkSearch, type LinkSearch } from '@/lib/purchaseLinkResult';
+import { findPurchaseLink, setSourceLinkIfEmpty, type PurchaseLink } from '@/lib/queries';
 
-/** 진행 중(또는 끝난) 링크 찾기 한 건. promise 는 throw 하지 않는다(실패 = null). */
-export interface LinkSearch {
-  key: string;
-  promise: Promise<PurchaseLink | null>;
-}
+export type { LinkSearch } from '@/lib/purchaseLinkResult';
 
 /** 저장 뒤 이 시간이 지나 도착한 결과는 붙이지 않는다(다른 화면에서 뒤늦게 안내가 뜨지 않게 — 놓친 것으로 본다). */
 const ATTACH_WINDOW_MS = 3 * 60_000;
-
-/**
- * 계측: 찾기 1건의 시작을 보내고, 끝났을 때 부를 함수를 돌려준다. throw 하지 않는다.
- * search_id 를 만들지 못하면 짝지을 수 없으므로 두 이벤트 모두 보내지 않는다(찾기는 그대로 진행).
- */
-function trackSearch(channel: PurchaseChannel): (outcome: PurchaseLinkOutcome, savedBeforeResult: boolean) => void {
-  let searchId: string;
-  try {
-    searchId = uuid.v4();
-  } catch (e) {
-    if (__DEV__) console.warn('[WishShot/purchaseLink] search_id 생성 실패', e);
-    return () => {};
-  }
-  const startedAt = Date.now();
-  capture('purchase_link_started', { search_id: searchId });
-  return (outcome, savedBeforeResult) =>
-    capture(
-      'purchase_link_result',
-      toResultProps({ searchId, outcome, channel, durationMs: Date.now() - startedAt, savedBeforeResult }),
-    );
-}
 
 /**
  * 등록 폼의 링크 자동 찾기(구매처 찾기).
@@ -77,15 +52,19 @@ export function usePurchaseLinkSearch(input: {
 
   useEffect(() => {
     if (!currentKey || !productName) return;
-    if (searchesRef.current.has(currentKey)) return; // 같은 조합은 다시 부르지 않는다
-    if (blockNewRef.current) return;
-    const trackResult = trackSearch(channel);
-    const promise = findPurchaseLink(productName, brand, channel).then((outcome) => {
-      trackResult(outcome, savedRef.current);
-      return outcome.link;
+    // 중복 방지·계측은 startLinkSearch 가 맡는다(이미 찾은 조합이거나 막혀 있으면 null).
+    const search = startLinkSearch(searchesRef.current, currentKey, channel, {
+      find: () => findPurchaseLink(productName, brand, channel),
+      capture,
+      newId: () => uuid.v4(),
+      now: () => Date.now(),
+      isBlocked: () => blockNewRef.current,
+      isSaved: () => savedRef.current,
+      onIdError: (e) => {
+        if (__DEV__) console.warn('[WishShot/purchaseLink] search_id 생성 실패', e);
+      },
     });
-    const search: LinkSearch = { key: currentKey, promise };
-    searchesRef.current.set(currentKey, search);
+    if (!search) return;
     void search.promise.then((link) => {
       setResults((prev) => ({ ...prev, [search.key]: link }));
     });
